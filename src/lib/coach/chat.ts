@@ -23,23 +23,24 @@
  */
 import { z } from "zod";
 import { CoachFactsSchema } from "./facts";
+import { neutraliseTags, SAFETY_RULES, SafeHabitTitle, SafeLabel, SafeMoveList, SafeSan, SafeScore, SafeSummary } from "./safeText";
 import { WhatIfFactSchema, type WhatIfFact } from "./whatif";
 
-const san = z.string().max(12);
+const san = SafeSan; // strict formats: see safeText.ts
 
 export const ChatRequestSchema = z.object({
   question: z.string().trim().min(1).max(400),
   history: z.array(z.object({ role: z.enum(["user", "coach"]), text: z.string().max(1500) })).max(12),
   context: z.object({
     you: z.enum(["w", "b"]),
-    moves: z.string().max(1200), // "1. e4 e5 2. Nf3 …"
+    moves: SafeMoveList, // "1. e4 e5 2. Nf3 …"
     lastMove: CoachFactsSchema.nullable(),
-    options: z.array(z.object({ san, score: z.string().max(20), line: z.array(san).max(8) })).max(3),
+    options: z.array(z.object({ san, score: SafeScore, line: z.array(san).max(8) })).max(3),
     whatIfs: z.array(WhatIfFactSchema).max(2),
-    habits: z.array(z.object({ title: z.string().max(80), times: z.number().int().min(1).max(10000) })).max(4),
-    gameOver: z.string().max(80).nullable(),
+    habits: z.array(z.object({ title: SafeHabitTitle, times: z.number().int().min(1).max(10000) })).max(4),
+    gameOver: SafeLabel(80).nullable(),
     // Review page only: the game's turning points, written by code (reviewSummaryText).
-    review: z.string().max(900).nullable().optional(),
+    review: SafeSummary(900).nullable().optional(),
   }),
 });
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
@@ -50,9 +51,11 @@ Each question comes with a fact sheet worked out by a chess computer. The facts 
 - Mention only moves that appear in the fact sheet. Never invent moves, tactics or evaluations.
 - If the player asks about a move that isn't in the fact sheet, say you can check any move if they type it like Nf3 or e4.
 - "What if" entries are moves the player asked about, already checked by the computer: explain what happens after them.
-- Use everyday words. Never say "engine", "Stockfish", "evaluation", "line", "variation" or "centipawn". Explain any chess word you use.
+- Use everyday words. Never say "engine", "Stockfish", "evaluation", "line", "variation", "fact sheet" or "centipawn". Explain any chess word you use.
 - Scores like +1.5 mean the player is about one and a half pawns better; you may say "a bit better" or "a piece up" instead of numbers.
-- Be brief: at most 4 short sentences, plain text, no headings, lists or markdown.`;
+- Be brief: at most 4 short sentences, plain text, no headings, lists or markdown.
+
+${SAFETY_RULES}`;
 
 const GRADE = { best: "the best move", good: "a good move", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder" } as const;
 const PIECE = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" } as const;
@@ -87,7 +90,7 @@ export function buildChatContext(c: ChatRequest["context"]): string {
   for (const w of c.whatIfs) lines.push(`What if ${whatIfLine(w)}`);
   if (c.review) lines.push(c.review);
   if (c.habits.length > 0) lines.push(`Habits seen in the player's games: ${c.habits.map((h) => `${h.title} (${h.times}×)`).join("; ")}`);
-  return `Fact sheet:\n${lines.map((l) => `- ${l}`).join("\n")}`;
+  return `<fact_sheet>\n${lines.map((l) => `- ${l}`).join("\n")}\n</fact_sheet>`;
 }
 
 /** ["e4","e5","Nf3"] → "1. e4 e5 2. Nf3" (only the last `maxPlies`, to keep requests small). */
@@ -104,8 +107,9 @@ export function formatMoveList(history: string[], maxPlies = 60): string {
 
 /** The messages for Claude: earlier turns, then the fact sheet + the new question. */
 export function buildChatMessages(req: ChatRequest): { role: "user" | "assistant"; content: string }[] {
-  const earlier = req.history.map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: m.text }));
+  // The player's own words can't fake our tags (neutraliseTags swaps < and >).
+  const earlier = req.history.map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: neutraliseTags(m.text) }));
   // The API needs the conversation to start with the user: drop a leading coach turn.
   while (earlier.length > 0 && earlier[0].role === "assistant") earlier.shift();
-  return [...earlier, { role: "user", content: `${buildChatContext(req.context)}\n\nPlayer's question: ${req.question}` }];
+  return [...earlier, { role: "user", content: `${buildChatContext(req.context)}\n\n<player_question>\n${neutraliseTags(req.question)}\n</player_question>` }];
 }

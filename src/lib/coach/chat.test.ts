@@ -78,7 +78,7 @@ describe("buildChatMessages", () => {
     expect(last).toContain("What if Nf3 instead of the player's last move: the best move");
     expect(last).toContain("opponent's best reply: Nc6 Bb5");
     expect(last).toContain("Leaving pieces unprotected (3×)");
-    expect(last).toMatch(/Player's question: why not Nf3\?$/);
+    expect(last).toMatch(/<player_question>\nwhy not Nf3\?\n<\/player_question>$/);
   });
 
   it("tells Claude to stick to the facts", () => {

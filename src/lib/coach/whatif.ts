@@ -22,6 +22,7 @@
  * Pure. Tested in whatif.test.ts. (Getting the evaluations from Stockfish is
  * the page's job, via useGameAnalysis().evaluate.)
  */
+import { SafeSan, SafeScore, SafeSquare } from "./safeText";
 import { Chess, type Color } from "chess.js";
 import { z } from "zod";
 import { classifyMove } from "@/lib/chess/classify";
@@ -79,13 +80,13 @@ export function findMentionedMoves(
 
 const PIECES = ["p", "n", "b", "r", "q", "k"] as const;
 export const WhatIfFactSchema = z.object({
-  san: z.string().max(12),
+  san: SafeSan, // strict formats: see safeText.ts
   when: z.enum(["instead", "now"]),
   grade: z.enum(["best", "good", "inaccuracy", "mistake", "blunder"]),
-  evalForPlayer: z.string().max(20),
-  bestSan: z.string().max(12).nullable(),
-  opponentReply: z.array(z.string().max(12)).max(8),
-  hanging: z.array(z.object({ piece: z.enum(PIECES), square: z.string().length(2) })).max(16),
+  evalForPlayer: SafeScore,
+  bestSan: SafeSan.nullable(),
+  opponentReply: z.array(SafeSan).max(8),
+  hanging: z.array(z.object({ piece: z.enum(PIECES), square: SafeSquare })).max(16),
   checkmate: z.boolean(),
 });
 export type WhatIfFact = z.infer<typeof WhatIfFactSchema>;

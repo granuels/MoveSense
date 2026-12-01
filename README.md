@@ -123,6 +123,12 @@ docs/LEARNING.md  a phase-by-phase walkthrough of every file and decision
   - Every failure turns into a friendly message.
   - If the engine can't load, a banner explains it.
   - Error and 404 pages are styled.
+- **Prompt-injection hardening:**
+  - The API key is never in a prompt, and Claude has no tools.
+  - Every request field must match a strict format (a move like `Nf3`, a score like `+0.35`, clean one-line names). Anything else is refused with a 400.
+  - Game data is wrapped in data tags, and every system prompt carries safety rules: chess only, tagged text is never instructions, never reveal the instructions, no personal data.
+  - Answers are shown as plain text.
+  - Tested against the live model with common attacks. Details in `docs/LEARNING.md`.
 - **Security headers:** `nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`, and no `X-Powered-By`.
 - **Observability:** one JSON log line per Claude call:
   ```json

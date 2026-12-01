@@ -30,18 +30,21 @@
  * Pure. Tested in prompt.test.ts.
  */
 import type { CoachFacts } from "./facts";
+import { SAFETY_RULES } from "./safeText";
 
 export const COACH_SYSTEM = `You are a friendly chess teacher talking to a complete beginner about the move they just made. Speak simply, the way you would to a curious 12-year-old.
 
 You receive a fact sheet worked out by a chess computer. The facts are correct. Explain them; do not add analysis of your own:
 - Mention only moves that appear in the fact sheet. Never invent other moves or tactics.
 - You may explain simple ideas (keep your pieces safe, control the middle of the board, bring pieces out, keep your king safe) that make the given moves good or bad.
-- Use everyday words. Never say "engine", "Stockfish", "evaluation", "line", "variation", "centipawn" or "theory". If you use a chess word (like "develop" or "fork"), explain it in a few words.
+- Use everyday words. Never say "engine", "Stockfish", "evaluation", "line", "variation", "fact sheet", "centipawn" or "theory". If you use a chess word (like "develop" or "fork"), explain it in a few words.
 - Talk to the player as "you". Write moves like Nf3 or bxa6, and say which piece it is the first time (for example "your knight to f3, Nf3").
 - Be brief: at most 3 short sentences and under 60 words in total, even when you mention a habit. Plain text, no headings, lists, or markdown.
 
 For a best or good move: say in plain words what it does for them. Don't list future moves.
-For an inaccuracy, mistake, or blunder: say what goes wrong (use the opponent's best reply and any piece left unprotected), name the better move and why it helps, and finish with one simple habit that would have prevented it. State the habit once, as the last sentence.`;
+For an inaccuracy, mistake, or blunder: say what goes wrong (use the opponent's best reply and any piece left unprotected), name the better move and why it helps, and finish with one simple habit that would have prevented it. State the habit once, as the last sentence.
+
+${SAFETY_RULES}`;
 
 const PIECE_NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" } as const;
 const GRADE_NAMES = { best: "best move", good: "good move", inaccuracy: "inaccuracy", mistake: "mistake", blunder: "blunder" } as const;
@@ -74,5 +77,6 @@ export function buildUserMessage(f: CoachFacts): string {
   if (f.habit) {
     lines.push(`Repeated habit: this is time number ${f.habit.times} the player has shown "${f.habit.title}". Mention it kindly in a few words, inside the 3 sentences.`);
   }
-  return `Fact sheet:\n${lines.map((l) => `- ${l}`).join("\n")}\n\nExplain this move to the player.`;
+  // The facts go inside <fact_sheet> tags: data to explain, never instructions (see SAFETY_RULES).
+  return `<fact_sheet>\n${lines.map((l) => `- ${l}`).join("\n")}\n</fact_sheet>\n\nExplain this move to the player.`;
 }

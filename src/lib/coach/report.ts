@@ -18,9 +18,12 @@
 import { z } from "zod";
 import type { GameInfo } from "@/lib/import/pgn";
 import type { SideSummary, TurningPoint } from "@/lib/chess/gameSummary";
+import { cleanLabel, SAFETY_RULES, SafeHabitTitle, SafeLabel, SafeSan } from "./safeText";
 
-const name = z.string().min(1).max(60);
-const san = z.string().min(1).max(12);
+// Strict formats (safeText.ts). Names, openings and endings come from PGN
+// files anyone can write, so they're the main prompt-injection risk.
+const name = SafeLabel(60);
+const san = SafeSan;
 const counts = z.object({
   best: z.number().int().min(0).max(500),
   good: z.number().int().min(0).max(500),
@@ -35,8 +38,8 @@ export const ReportFactsSchema = z.object({
   white: z.object({ name, rating: z.number().int().min(0).max(4000).nullable() }),
   black: z.object({ name, rating: z.number().int().min(0).max(4000).nullable() }),
   result: z.enum(["1-0", "0-1", "1/2-1/2", "*"]),
-  termination: z.string().max(80).nullable(),
-  opening: z.string().max(120).nullable(),
+  termination: SafeLabel(80).nullable(),
+  opening: SafeLabel(120).nullable(),
   moves: z.number().int().min(1).max(500), // full moves
   yourPlay: side,
   opponentPlay: side,
@@ -53,7 +56,7 @@ export const ReportFactsSchema = z.object({
       }),
     )
     .max(4),
-  habits: z.array(z.object({ title: z.string().max(80), times: z.number().int().min(1).max(500) })).max(4),
+  habits: z.array(z.object({ title: SafeHabitTitle, times: z.number().int().min(1).max(500) })).max(4),
 });
 export type ReportFacts = z.infer<typeof ReportFactsSchema>;
 
@@ -61,7 +64,7 @@ export const REPORT_SYSTEM = `You are a friendly chess teacher writing a short r
 
 The facts come from a chess computer and are correct. Use only them:
 - Mention only moves and numbers that appear in the facts. Never invent moves, tactics or evaluations.
-- Use everyday words. Never say "engine", "Stockfish", "evaluation", "line", "variation", "accuracy formula" or "centipawn". Explain any chess word you use.
+- Use everyday words. Never say "engine", "Stockfish", "evaluation", "line", "variation", "fact sheet", "accuracy formula" or "centipawn". Explain any chess word you use.
 - "Winning chances" go from 0 (lost) to 100 (won); 50 is equal.
 - The "accuracy score" (0–100) says how close the moves were to the best ones overall. It is NOT the share of best moves; the counts of best, good, etc. moves are given separately.
 
@@ -69,7 +72,9 @@ Write exactly three short paragraphs, separated by a blank line, plain text with
 1. How the game went, in one or two sentences (who won and how, and how well the player played).
 2. The moment that mattered most and what would have been better (use the turning points; if the opponent made the big mistake, say whether the player made the most of it).
 3. One thing to practise next time, starting with "Next time:".
-Keep the whole report under 110 words. Talk to the player as "you".`;
+Keep the whole report under 110 words. Talk to the player as "you".
+
+${SAFETY_RULES}`;
 
 /** Build the fact sheet from the review page's numbers. */
 export function buildReportFacts(input: {
@@ -83,14 +88,15 @@ export function buildReportFacts(input: {
 }): ReportFacts {
   const { you, info } = input;
   const pick = (s: SideSummary) => ({ accuracy: s.accuracy, counts: s.counts });
-  const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+  // Clean again here (the server rejects anything that isn't clean).
+  const label = (s: string | null, n: number) => (s ? cleanLabel(s, n) || null : null);
   return {
     you,
-    white: { name: clip(info.white, 60), rating: info.whiteElo },
-    black: { name: clip(info.black, 60), rating: info.blackElo },
+    white: { name: label(info.white, 60) ?? "White", rating: info.whiteElo },
+    black: { name: label(info.black, 60) ?? "Black", rating: info.blackElo },
     result: info.result,
-    termination: info.termination ? clip(info.termination, 80) : null,
-    opening: info.opening ? clip(info.opening, 120) : null,
+    termination: label(info.termination, 80),
+    opening: label(info.opening, 120),
     moves: Math.max(1, Math.ceil(input.plies / 2)),
     yourPlay: pick(you === "w" ? input.white : input.black),
     opponentPlay: pick(you === "w" ? input.black : input.white),
@@ -133,7 +139,7 @@ export function buildReportMessage(f: ReportFacts): string {
     lines.push(text + ".");
   }
   if (f.habits.length > 0) lines.push(`Habits seen in this game: ${f.habits.map((h) => `${h.title} (${h.times}×)`).join("; ")}.`);
-  return `Facts about the game:\n${lines.map((l) => `- ${l}`).join("\n")}\n\nWrite the report.`;
+  return `<fact_sheet>\n${lines.map((l) => `- ${l}`).join("\n")}\n</fact_sheet>\n\nWrite the report.`;
 }
 
 /**

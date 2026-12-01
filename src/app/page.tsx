@@ -47,6 +47,7 @@ import type { MoveLabel } from "@/lib/chess/classify";
 import { describeStatus, type GameStatus } from "@/lib/chess/gameStatus";
 import { detectHabits, HABITS } from "@/lib/chess/habits";
 import { reviewGame } from "@/lib/chess/review";
+import { cleanLabel } from "@/lib/coach/safeText";
 import { formatMoveList, type ChatRequest } from "@/lib/coach/chat";
 import { buildCoachFacts } from "@/lib/coach/facts";
 import { describeWhatIf, findMentionedMoves } from "@/lib/coach/whatif";
@@ -142,6 +143,7 @@ export default function Home() {
   );
   const optionsState = !settings.guided ? "off" : !playing ? "over" : !yourTurn ? "waiting" : candidates.length === 0 ? "loading" : "ready";
   const gameOver = gameOverInfo(game.status, you, settings.elo, game.history.length);
+  const gameOverText = gameOver ? cleanLabel(gameOver.detail, 80) : null; // the server only accepts clean labels
   // The hint arrow only shows while the best-moves dropdown is open.
   const highlighted =
     optionsState !== "ready" || !bestOpen ? null : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
@@ -165,10 +167,10 @@ export default function Home() {
         options: candidates.map((c) => ({ san: c.san, score: formatScore(c.score), line: c.line })),
         whatIfs,
         habits: habitSummary.slice(0, 4).map((h) => ({ title: h.title, times: h.times })),
-        gameOver: gameOver?.detail ?? null,
+        gameOver: gameOverText,
       };
     },
-    [yourLast, game.moves, game.fen, game.history, evaluate, you, coachFacts, candidates, habitSummary, gameOver?.detail],
+    [yourLast, game.moves, game.fen, game.history, evaluate, you, coachFacts, candidates, habitSummary, gameOverText],
   );
   const chat = useChat(gameId, prepareChat);
   const suggestions = [

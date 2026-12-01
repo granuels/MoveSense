@@ -30,9 +30,11 @@ import { z } from "zod";
 import type { Evaluation } from "@/lib/engine/PositionAnalyzer";
 import { formatScore, uciToMove, type Score } from "@/lib/engine/uci";
 import type { MoveReview, PlayedMove } from "@/lib/chess/review";
+import { SafeHabitTitle, SafeSan, SafeScore, SafeSquare } from "./safeText";
 
 const PIECES = ["p", "n", "b", "r", "q", "k"] as const;
-const san = z.string().min(1).max(12);
+// Every text field has a strict format (safeText.ts): no room for injected instructions.
+const san = SafeSan;
 
 export const CoachFactsSchema = z.object({
   moveNumber: z.number().int().min(1).max(1000),
@@ -40,16 +42,16 @@ export const CoachFactsSchema = z.object({
   san,
   grade: z.enum(["best", "good", "inaccuracy", "mistake", "blunder"]),
   cpLoss: z.number().min(0).max(100000).nullable(),
-  evalBefore: z.string().max(20), // mover's view, e.g. "+0.30", "M3"
-  evalAfter: z.string().max(20), // or "mate delivered" (14 characters: a limit of 12 once rejected every checkmate)
+  evalBefore: SafeScore, // mover's view, e.g. "+0.30", "M3"
+  evalAfter: SafeScore, // or "mate delivered" (14 characters: a limit of 12 once rejected every checkmate)
   bestSan: san.nullable(),
   bestLine: z.array(san).max(8), // Stockfish's line starting with the best move
   opponentReply: z.array(san).max(8), // the opponent's best continuation after the move played
   hanging: z
-    .array(z.object({ piece: z.enum(PIECES), square: z.string().length(2), defended: z.boolean(), attacker: z.enum(PIECES) }))
+    .array(z.object({ piece: z.enum(PIECES), square: SafeSquare, defended: z.boolean(), attacker: z.enum(PIECES) }))
     .max(16),
   checkmate: z.boolean(),
-  habit: z.object({ title: z.string().max(80), times: z.number().int().min(2).max(10000) }).nullable().optional(),
+  habit: z.object({ title: SafeHabitTitle, times: z.number().int().min(2).max(10000) }).nullable().optional(),
 });
 
 export type CoachFacts = z.infer<typeof CoachFactsSchema>;

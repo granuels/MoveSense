@@ -51,6 +51,7 @@ import { reviewGame, type PlayedMove } from "@/lib/chess/review";
 import { formatMoveList, type ChatRequest } from "@/lib/coach/chat";
 import { buildCoachFacts } from "@/lib/coach/facts";
 import { buildReportFacts, reviewSummaryText } from "@/lib/coach/report";
+import { cleanLabel } from "@/lib/coach/safeText";
 import { describeWhatIf, findMentionedMoves } from "@/lib/coach/whatif";
 import { REVIEW_GO } from "@/lib/engine/PositionAnalyzer";
 import { formatScore, toWhitePov, uciToMove } from "@/lib/engine/uci";
@@ -312,7 +313,7 @@ function HowItWorks() {
 function resultForPlayer(result: GameResult, you: "w" | "b", name: string, termination: string | null): string {
   const won = (result === "1-0" && you === "w") || (result === "0-1" && you === "b");
   const outcome = result === "1/2-1/2" ? "it was a draw" : result === "*" ? "unfinished" : won ? "won" : "lost";
-  return `the player (${name.slice(0, 25)}) ${outcome}${termination ? `: ${termination}` : ""}`.slice(0, 80);
+  return cleanLabel(`the player (${name.slice(0, 25)}) ${outcome}${termination ? `: ${termination}` : ""}`, 80);
 }
 
 /** Which habits YOUR moves showed in this game, most frequent first. */

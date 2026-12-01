@@ -70,6 +70,9 @@ grounded in engine facts. Portfolio/resume project.
       timeout/retries + JSON log line with TTFT/tokens/cost (cost.ts),
       engine-failure banner, error/404/about pages, security headers, README
       + .env.example, Staunty removed (non-commercial licence).
+- [x] Prompt-injection hardening: safeText.ts (SafeSan/SafeScore/SafeLabel/
+      SafeHabitTitle in every Zod schema, cleanLabel on PGN headers,
+      <fact_sheet>/<player_question> tags, SAFETY_RULES in all 3 prompts).
 - [ ] Deploy: waits until the repo is on the user's PERSONAL GitHub (no
       GitHub actions until they say so; check repo-local git author first).
 

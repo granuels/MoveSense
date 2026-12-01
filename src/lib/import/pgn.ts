@@ -20,6 +20,7 @@
  */
 import { Chess } from "chess.js";
 import type { PlayedMove } from "@/lib/chess/review";
+import { cleanLabel } from "@/lib/coach/safeText";
 
 export const MAX_PGN_LENGTH = 100_000; // characters (a long game with clocks is ~10k)
 export const MAX_PLIES = 400; // half-moves (200 full moves)
@@ -88,9 +89,14 @@ export function loadPgn(text: string): LoadResult {
   };
 }
 
-/** Tidy the headers we use. Missing or placeholder values ("?") become null. */
+/**
+ * Tidy the headers we use. Missing or placeholder values ("?") become null.
+ * Names, opening and ending are CLEANED (cleanLabel, safeText.ts): a PGN is
+ * a text file anyone can write, and these strings later reach the coach.
+ */
 export function readInfo(h: Record<string, string>): GameInfo {
-  const text = (v: string | undefined) => (v && v !== "?" && v !== "-" ? v.trim() : null);
+  const raw = (v: string | undefined) => (v && v !== "?" && v !== "-" ? v.trim() : null);
+  const text = (v: string | undefined) => (raw(v) ? cleanLabel(v!, 120) || null : null); // for text the coach sees
   const elo = (v: string | undefined) => {
     const n = Number(v);
     return Number.isFinite(n) && n > 0 ? n : null;
@@ -104,8 +110,8 @@ export function readInfo(h: Record<string, string>): GameInfo {
     result,
     termination: text(h.Termination),
     opening: text(h.Opening) ?? openingFromUrl(h.ECOUrl),
-    date: text(h.Date),
-    site: text(h.Site),
+    date: raw(h.Date), // not sent to the coach
+    site: raw(h.Site),
   };
 }
 
