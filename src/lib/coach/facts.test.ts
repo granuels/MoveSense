@@ -65,6 +65,9 @@ describe("buildCoachFacts", () => {
     const a: Evaluation = { score: { type: "mate", value: 0 }, bestMove: null, pv: [], lines: [], depth: 0, final: true };
     const f = buildCoachFacts(mate, 3, reviewMove(mate, b, a), b, a);
     expect(f.checkmate).toBe(true);
+    expect(CoachFactsSchema.safeParse(f).success).toBe(true); // the server must accept a checkmate too
+    expect(CoachFactsSchema.safeParse(f).success).toBe(true); // the server must accept a checkmate too
+    expect(CoachFactsSchema.safeParse(f).success).toBe(true); // the server must accept a checkmate too
     expect(f.evalAfter).toBe("mate delivered");
     expect(f.moveNumber).toBe(2);
     expect(f.color).toBe("b");

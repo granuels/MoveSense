@@ -20,7 +20,7 @@ import { formatScore } from "@/lib/engine/uci";
 import { Card } from "./Card";
 
 type Props = {
-  state: "off" | "waiting" | "loading" | "ready"; // hints off / bot's turn / analysing / options ready
+  state: "off" | "waiting" | "over" | "loading" | "ready"; // guided play off / bot's turn / game over / analysing / options ready
   candidates: Candidate[];
   highlighted: string | null; // uci of the option whose arrow is shown
   onHover: (uci: string | null) => void;
@@ -36,13 +36,14 @@ export function BestMoves({ state, candidates, highlighted, onHover, onPlay, onT
       <div className="px-4 pt-1 pb-4">
         {state === "off" && (
           <p className="px-1 text-sm text-muted">
-            Hints are off.{" "}
+            Guided play is off.{" "}
             <button onClick={onTurnOn} className="font-semibold text-accent underline-offset-2 hover:underline">
-              Show them
+              Turn it on
             </button>
           </p>
         )}
         {state === "waiting" && <p className="px-1 text-sm text-muted italic">Your options appear when it&apos;s your turn.</p>}
+        {state === "over" && <p className="px-1 text-sm text-muted italic">The game is over.</p>}
         {state === "loading" && <p className="animate-pulse px-1 text-sm text-muted">Stockfish is weighing your options…</p>}
         {state === "ready" && (
           <ol className="flex flex-col gap-1.5" onMouseLeave={() => onHover(null)}>

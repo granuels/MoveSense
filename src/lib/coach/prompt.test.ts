@@ -29,10 +29,11 @@ describe("buildUserMessage", () => {
     expect(msg).toContain("your bishop on a6, attacked by a pawn and undefended");
   });
 
-  it("doesn't offer a 'better move' when the best move was played", () => {
+  it("doesn't offer a 'better move' or future moves when the best move was played", () => {
     const msg = buildUserMessage({ ...blunder, grade: "best", cpLoss: 0, hanging: [] });
     expect(msg).not.toContain("best move instead");
     expect(msg).not.toContain("Evaluation lost");
+    expect(msg).not.toContain("Opponent's best reply");
   });
 
   it("writes Black's moves with the '...' convention", () => {
@@ -43,5 +44,14 @@ describe("buildUserMessage", () => {
 describe("COACH_SYSTEM", () => {
   it("forbids inventing moves", () => {
     expect(COACH_SYSTEM).toMatch(/Never invent other moves/);
+  });
+  it("asks for beginner language without jargon", () => {
+    expect(COACH_SYSTEM).toMatch(/Never say "engine"/);
+  });
+  it("asks for beginner language without jargon", () => {
+    expect(COACH_SYSTEM).toMatch(/Never say "engine"/);
+  });
+  it("asks for beginner language without jargon", () => {
+    expect(COACH_SYSTEM).toMatch(/Never say "engine"/);
   });
 });

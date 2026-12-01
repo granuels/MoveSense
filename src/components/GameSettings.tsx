@@ -1,9 +1,11 @@
 /**
  * GameSettings.tsx — controls for the game: opponent strength, which side
- * you play, and what help you get:
- *   Eval bar – the who's-winning bar beside the board
- *   Hints    – the "Your best moves" panel and its arrows
- *   AI coach – Claude's explanation of your moves (off = no requests, no cost)
+ * you play, and how much help you get:
+ *   Guided play – help DURING the game: the who's-winning bar and the
+ *                 "Your best moves" panel with its arrows. Off = play on
+ *                 your own, like a real game.
+ *   AI coach    – Claude's explanation AFTER each of your moves
+ *                 (off = no requests, no cost).
  * "Dumb": shows the current values and reports changes upward.
  *
  * Choosing a side starts a new game (switching sides mid-game would hand
@@ -15,8 +17,7 @@ import { Card } from "./Card";
 export type Settings = {
   elo: number;
   playerColor: "w" | "b";
-  showEval: boolean;
-  hints: boolean;
+  guided: boolean;
   coach: boolean;
 };
 
@@ -67,21 +68,40 @@ export function GameSettings({ settings, onChange }: Props) {
         </div>
 
         {/* Help */}
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <Toggle checked={settings.showEval} onChange={(v) => onChange({ showEval: v })} text="Eval bar" />
-          <Toggle checked={settings.hints} onChange={(v) => onChange({ hints: v })} text="Hints" />
-          <Toggle checked={settings.coach} onChange={(v) => onChange({ coach: v })} text="AI coach" />
-        </div>
+        <Switch
+          checked={settings.guided}
+          onChange={(v) => onChange({ guided: v })}
+          title="Guided play"
+          hint={settings.guided ? "Best moves and the winning bar are shown" : "You're on your own"}
+        />
+        <Switch
+          checked={settings.coach}
+          onChange={(v) => onChange({ coach: v })}
+          title="AI coach"
+          hint={settings.coach ? "Explains each of your moves" : "No explanations"}
+        />
       </div>
     </Card>
   );
 }
 
-function Toggle({ checked, onChange, text }: { checked: boolean; onChange: (v: boolean) => void; text: string }) {
+/** An on/off switch with a one-line explanation of what it currently means. */
+function Switch(props: { checked: boolean; onChange: (v: boolean) => void; title: string; hint: string }) {
+  const { checked, onChange, title, hint } = props;
   return (
-    <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-accent" />
-      {text}
-    </label>
+    <button
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex items-center justify-between gap-3 text-left"
+    >
+      <span>
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-xs text-muted">{hint}</span>
+      </span>
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? "bg-accent" : "bg-rule"}`}>
+        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${checked ? "left-[1.375rem]" : "left-0.5"}`} />
+      </span>
+    </button>
   );
 }

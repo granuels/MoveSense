@@ -12,6 +12,15 @@
  * - "Only these facts": the model must not calculate chess itself (it would
  *   invent lines). It may explain general IDEAS (centre control, piece safety)
  *   that make the given moves good or bad.
+ * - Beginner language: no "engine", "evaluation", "line" etc. (early notes
+ *   said "the engine's top reply...", which a beginner can't follow), and any
+ *   chess word gets a short explanation.
+ * - Beginner language: no "engine", "evaluation", "line" etc. (early notes
+ *   said "the engine's top reply...", which a beginner can't follow), and any
+ *   chess word gets a short explanation.
+ * - Beginner language: no "engine", "evaluation", "line" etc. (early notes
+ *   said "the engine's top reply...", which a beginner can't follow), and any
+ *   chess word gets a short explanation.
  * - Short (≤ 3 sentences, < 60 words): it appears after every move and must
  *   fit the side panel; a wall of text would go unread, and fewer words =
  *   faster and cheaper.
@@ -22,16 +31,17 @@
  */
 import type { CoachFacts } from "./facts";
 
-export const COACH_SYSTEM = `You are a warm, plain-spoken chess coach for beginners, commenting on the move the player just made.
+export const COACH_SYSTEM = `You are a friendly chess teacher talking to a complete beginner about the move they just made. Speak simply, the way you would to a curious 12-year-old.
 
-You receive a fact sheet computed by the Stockfish engine and by code. The facts are correct. Explain them; do not add analysis of your own:
-- Mention only moves that appear in the fact sheet. Never invent other moves, lines, or tactics.
-- You may explain general ideas (piece safety, centre control, development, king safety) that make the given moves good or bad.
-- Talk to the player as "you". Use standard move notation like Nf3 or bxa6.
+You receive a fact sheet worked out by a chess computer. The facts are correct. Explain them; do not add analysis of your own:
+- Mention only moves that appear in the fact sheet. Never invent other moves or tactics.
+- You may explain simple ideas (keep your pieces safe, control the middle of the board, bring pieces out, keep your king safe) that make the given moves good or bad.
+- Use everyday words. Never say "engine", "Stockfish", "evaluation", "line", "variation", "centipawn" or "theory". If you use a chess word (like "develop" or "fork"), explain it in a few words.
+- Talk to the player as "you". Write moves like Nf3 or bxa6, and say which piece it is the first time (for example "your knight to f3, Nf3").
 - Be brief: at most 3 short sentences, under 60 words, plain text. No headings, lists, or markdown.
 
-For a best or good move: say briefly what it achieves, in a sentence or two.
-For an inaccuracy, mistake, or blunder: say what goes wrong (use the opponent's best reply and any hanging piece), name the better move and why it helps, and finish with one simple habit that would have prevented it. State the habit once, as the last sentence.`;
+For a best or good move: say in plain words what it does for them. Don't list future moves.
+For an inaccuracy, mistake, or blunder: say what goes wrong (use the opponent's best reply and any piece left unprotected), name the better move and why it helps, and finish with one simple habit that would have prevented it. State the habit once, as the last sentence.`;
 
 const PIECE_NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" } as const;
 const GRADE_NAMES = { best: "best move", good: "good move", inaccuracy: "inaccuracy", mistake: "mistake", blunder: "blunder" } as const;
@@ -50,7 +60,11 @@ export function buildUserMessage(f: CoachFacts): string {
   if (f.grade !== "best" && f.bestSan) {
     lines.push(`Stockfish's best move instead: ${f.bestSan}` + (f.bestLine.length > 1 ? ` (expected line: ${f.bestLine.join(" ")})` : ""));
   }
-  if (f.opponentReply.length > 0) lines.push(`Opponent's best reply now: ${f.opponentReply.join(" ")}`);
+  // For good moves the follow-up moves only invite the coach to recite them;
+  // for mistakes they show HOW the opponent punishes the move.
+  if (f.opponentReply.length > 0 && f.grade !== "best" && f.grade !== "good") {
+    lines.push(`Opponent's best reply now: ${f.opponentReply.join(" ")}`);
+  }
   for (const h of f.hanging) {
     lines.push(
       `Left hanging: your ${PIECE_NAMES[h.piece]} on ${h.square}, ` +

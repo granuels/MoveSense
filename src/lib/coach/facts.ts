@@ -38,8 +38,8 @@ export const CoachFactsSchema = z.object({
   san,
   grade: z.enum(["best", "good", "inaccuracy", "mistake", "blunder"]),
   cpLoss: z.number().min(0).max(100000).nullable(),
-  evalBefore: z.string().max(12), // mover's view, e.g. "+0.30", "M3"
-  evalAfter: z.string().max(12),
+  evalBefore: z.string().max(20), // mover's view, e.g. "+0.30", "M3"
+  evalAfter: z.string().max(20), // or "mate delivered" (14 characters: a limit of 12 once rejected every checkmate)
   bestSan: san.nullable(),
   bestLine: z.array(san).max(8), // Stockfish's line starting with the best move
   opponentReply: z.array(san).max(8), // the opponent's best continuation after the move played

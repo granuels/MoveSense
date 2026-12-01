@@ -26,6 +26,7 @@ import { BestMoves } from "@/components/BestMoves";
 import { ChessBoard } from "@/components/ChessBoard";
 import { CoachPanel } from "@/components/CoachPanel";
 import { EvalBar } from "@/components/EvalBar";
+import { GameOverBanner } from "@/components/GameOverBanner";
 import { GameSettings, type Settings } from "@/components/GameSettings";
 import { MoveList } from "@/components/MoveList";
 import { PlayerBar } from "@/components/PlayerBar";
@@ -44,13 +45,14 @@ export default function Home() {
   const [settings, setSettings] = useState<Settings>({
     elo: 1200,
     playerColor: "w",
-    showEval: true,
-    hints: true,
+    guided: true,
     coach: true,
   });
   // Which "best move" the mouse is over, remembered WITH its position so it
   // can't point at a move from an earlier position.
   const [hovered, setHovered] = useState<{ fen: string; uci: string } | null>(null);
+  // The final position whose game-over banner was closed ("Look at the board").
+  const [bannerClosedAt, setBannerClosedAt] = useState<string | null>(null);
 
   const you = settings.playerColor;
   const bot = you === "w" ? "b" : "w";
@@ -59,7 +61,7 @@ export default function Home() {
   const turn = playing ? sideToMove : null; // null = game over
 
   const { thinking } = useBotOpponent({ fen: game.fen, botToMove: turn === bot, elo: settings.elo, makeMove: game.makeMove });
-  // Always on (not only when hints are shown): move grading needs it.
+  // Always on (even without guided play): move grading needs it.
   const analysis = useGameAnalysis(game.positions);
   // One grade per move (null while still being analysed). useMemo: only
   // recompute when the moves or the evaluations actually change.
@@ -85,7 +87,16 @@ export default function Home() {
     () => (yourTurn && current && (current.final || current.depth >= 10) ? toCandidates(game.fen, current) : []),
     [yourTurn, current, game.fen],
   );
-  const optionsState = !settings.hints ? "off" : !yourTurn ? "waiting" : candidates.length === 0 ? "loading" : "ready";
+  const optionsState = !settings.guided
+    ? "off"
+    : !playing
+      ? "over"
+      : !yourTurn
+        ? "waiting"
+        : candidates.length === 0
+          ? "loading"
+          : "ready";
+  const gameOver = gameOverInfo(game.status, you, settings.elo, game.history.length);
   const highlighted =
     optionsState !== "ready"
       ? null
@@ -147,8 +158,11 @@ export default function Home() {
             thinking={thinking}
           />
           <div className="flex gap-3">
-            {settings.showEval && <EvalBar score={analysis.score} orientation={orientation} result={resultOf(game.status)} />}
-            <div className="w-(--board)">
+            {settings.guided && <EvalBar score={analysis.score} orientation={orientation} result={resultOf(game.status)} />}
+            <div className="relative w-(--board)">
+              {gameOver && bannerClosedAt !== game.fen && (
+                <GameOverBanner {...gameOver} onNewGame={game.reset} onClose={() => setBannerClosedAt(game.fen)} />
+              )}
               <ChessBoard
                 fen={game.fen}
                 // `!== null` converts "Move or null" into the true/false the board expects
@@ -178,7 +192,7 @@ export default function Home() {
             highlighted={highlighted}
             onHover={(uci) => setHovered(uci ? { fen: game.fen, uci } : null)}
             onPlay={playOption}
-            onTurnOn={() => changeSettings({ hints: true })}
+            onTurnOn={() => changeSettings({ guided: true })}
           />
           <MoveList className="flex-1" history={game.history} labels={reviews.map((r) => r?.label ?? null)} />
           <GameSettings settings={settings} onChange={changeSettings} />
@@ -194,6 +208,19 @@ function statusText(status: GameStatus, you: "w" | "b"): string {
   if (status.kind === "draw") return describeStatus(status);
   if (status.turn !== you) return "Stockfish is thinking…";
   return status.inCheck ? "Your move (in check!)" : "Your move";
+}
+
+/** What the game-over banner says, or null while the game is going. */
+function gameOverInfo(status: GameStatus, you: "w" | "b", elo: number, plies: number) {
+  const moves = Math.ceil(plies / 2);
+  const inMoves = `in ${moves} move${moves === 1 ? "" : "s"}`;
+  if (status.kind === "checkmate") {
+    return status.winner === you
+      ? { outcome: "win" as const, detail: `You checkmated Stockfish (${elo}) ${inMoves}.` }
+      : { outcome: "loss" as const, detail: `Stockfish (${elo}) checkmated you ${inMoves}. Undo and try another way!` };
+  }
+  if (status.kind === "draw") return { outcome: "draw" as const, detail: `${describeStatus(status)} after ${moves} moves.` };
+  return null;
 }
 
 /** Game result for the eval bar, or undefined while the game is going. */

@@ -48,6 +48,8 @@ grounded in engine facts. Portfolio/resume project.
       BestMoves + MoveList + GameSettings; "lavender court" look (tokens in
       globals.css, Card frame, Cinzel/Kalam/Inter, Fantasy pieces, MIT).
       Light only. Analysis uses MultiPV 3 → "Your best moves" (candidates.ts).
+- [x] Game-over banner, single "Guided play" switch (eval bar + best moves),
+      beginner-language coach prompt, checkmate fact-sheet schema fix.
 - [x] Phase 4: AI coach: /api/coach route (Zod-validated fact sheet → Claude
       Haiku 5.5, effort low, COACH_MODEL override) streamed as SSE; useCoach
       (your moves only, cached, AbortController); evaluations keep the PV line.

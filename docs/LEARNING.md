@@ -452,6 +452,31 @@ line can briefly repeat a move).
 
 ---
 
+## Fixes after playing a full game
+
+- **Bug: "Invalid fact sheet" after a checkmate.** After a mating move the
+  fact sheet says the evaluation is "mate delivered" (14 characters), but
+  the server's Zod schema allowed at most 12, so it rejected every
+  checkmate. The limit is now 20, and a test checks that a checkmate fact
+  sheet passes the schema. (Lesson: validation limits need a test with
+  the *largest* real value, not just a typical one.)
+- **Game-over banner** (`components/GameOverBanner.tsx`): Victory / Defeat /
+  Draw over the board, with how it ended and in how many moves, plus
+  "New game" and "Look at the board" (hides the banner to study the final
+  position). Before, only the small status line changed, so it looked as if
+  the bot had simply stopped.
+- **One "Guided play" switch** replaces the separate Eval bar and Hints
+  checkboxes: on = help DURING the game (winning bar + your best moves),
+  off = you're on your own. "AI coach" (explanations AFTER your moves) is
+  its own switch. Each switch says in words what it currently means.
+- **Simpler coach language.** The coach said things like "the engine's top
+  reply". The instructions now ask for a friendly teacher talking to a
+  beginner: no "engine", "evaluation", "line"; any chess word explained;
+  the piece named the first time ("your knight to f3, Nf3"). For good moves
+  it no longer receives the opponent's future moves, so it doesn't recite them.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
