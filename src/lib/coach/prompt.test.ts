@@ -36,6 +36,11 @@ describe("buildUserMessage", () => {
     expect(msg).not.toContain("Opponent's best reply");
   });
 
+  it("mentions a repeated habit", () => {
+    const msg = buildUserMessage({ ...blunder, habit: { title: "Leaving pieces unprotected", times: 3 } });
+    expect(msg).toContain('time number 3 the player has shown "Leaving pieces unprotected"');
+  });
+
   it("writes Black's moves with the '...' convention", () => {
     expect(buildUserMessage({ ...blunder, color: "b", san: "Nf6" })).toContain("2... Nf6");
   });

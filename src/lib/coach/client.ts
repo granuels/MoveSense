@@ -1,5 +1,5 @@
 /**
- * client.ts — the browser side of talking to /api/coach.
+ * client.ts — the browser side of talking to /api/coach and /api/chat.
  *
  * streamCoach(facts, { signal, onText }) POSTs the fact sheet, then reads the
  * Server-Sent Events reply piece by piece (sse.ts), calling onText with the
@@ -17,20 +17,25 @@ import { createSseParser } from "./sse";
 
 export type CoachStats = { model: string; firstTextMs: number | null; totalMs: number; inputTokens: number; outputTokens: number };
 
-export async function streamCoach(
-  facts: CoachFacts,
-  { signal, onText }: { signal: AbortSignal; onText: (fullText: string) => void },
-): Promise<CoachStats | null> {
-  const response = await fetch("/api/coach", {
+type StreamOptions = { signal: AbortSignal; onText: (fullText: string) => void };
+
+/** Explanation of one move (/api/coach). */
+export function streamCoach(facts: CoachFacts, options: StreamOptions) {
+  return streamFromApi("/api/coach", facts, options);
+}
+
+/** POST `body` to one of our streaming routes and read the SSE reply. */
+export async function streamFromApi(url: string, body: unknown, { signal, onText }: StreamOptions): Promise<CoachStats | null> {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(facts),
+    body: JSON.stringify(body),
     signal,
   });
   if (!response.ok || !response.body) {
     // Errors before streaming starts come back as JSON: { error: "…" }.
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.error ?? `The coach is unavailable (error ${response.status}).`);
+    const error = await response.json().catch(() => null);
+    throw new Error(error?.error ?? `The coach is unavailable (error ${response.status}).`);
   }
 
   let text = "";

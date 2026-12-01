@@ -477,6 +477,81 @@ line can briefly repeat a move).
 
 ---
 
+## Phase 5 — Ask the coach, Rewind & Retry, Habit tracker
+
+### What it does
+1. **Ask the coach** (left column, under the note): type a question, or click
+   a suggested one ("Why is d4 better?"). The coach answers in a few
+   sentences, remembering the conversation of this game.
+2. **Rewind & Retry**: after an inaccuracy, mistake or blunder, "↺ Retry
+   this move" takes the game back to just before it. A banner says "Second
+   try: find a better move than Ba6??", and after your new move: "Much
+   better than your first try!" (or "not better yet"). Your old mistakes in
+   the move list are clickable too (↺).
+3. **Habit tracker** ("Your Habits", right column): the mistakes you keep
+   repeating, counted across games and saved in your browser, with a tip
+   for the most frequent. The coach mentions a habit when you repeat it.
+
+### How "Ask the coach" stays truthful
+A language model asked "is Nf3 good here?" would guess. So before the
+question goes to Claude:
+1. `whatif.ts` finds every move written in the question (Nf3, nf3, exd5,
+   O-O…) and checks it's LEGAL, either instead of your last move or now.
+2. Stockfish evaluates the position before and after each one
+   (`PositionAnalyzer.evaluate`, which jumps the analysis queue).
+3. `describeWhatIf` grades it with the same classifier as real moves, and
+   adds the opponent's best reply and any piece it leaves hanging.
+4. The question goes to `/api/chat` with a fact sheet: the game so far, your
+   last move's facts, your best options now, the what-if checks and your
+   habits. Claude answers from those facts only.
+
+**Session memory:** Claude remembers nothing between requests, so `useChat`
+keeps the conversation and sends the last 12 messages with each question.
+That's how "and why is that?" works. A new game starts a fresh chat.
+
+### Files
+| File | Job |
+|---|---|
+| `lib/coach/whatif.ts` | Find moves in a question; build each one's fact sheet (tested) |
+| `lib/coach/chat.ts` | Chat request schema (Zod), prompt, move-list formatting (tested) |
+| `lib/coach/stream.server.ts` | Shared "call Claude and stream SSE" code for both AI routes |
+| `app/api/chat/route.ts` | The chat endpoint (validate → prompt → stream) |
+| `hooks/useChat.ts` | The conversation: memory, asking, cancelling |
+| `components/ChatBox.tsx` | Chat bubbles, suggested questions, text box |
+| `lib/chess/habits.ts` | Which habits one move shows (tested) |
+| `hooks/useHabits.ts` | Saves habits in localStorage, counts them |
+| `components/HabitsCard.tsx` | "Your Habits" with the top tip |
+| `components/GameSettings.tsx` | Now a slim toolbar in the header |
+
+### The four habits (each double-checked against Stockfish's grade)
+| Habit | Spotted when |
+|---|---|
+| Leaving pieces unprotected | a mistake/blunder that left a piece hanging |
+| Missing free pieces | Stockfish's best move captured an unprotected piece and you didn't |
+| Bringing the queen out too early | a queen move in your first 5 moves that wasn't good |
+| Not castling | your king still on its starting square at your 10th move |
+
+### Key decisions
+- **Code checks the moves, Claude only explains.** Same rule as the coach
+  note; the what-if fact sheet makes "why not Nf3?" answerable truthfully.
+- **Memory lives in the browser.** No database needed for a per-game chat;
+  sending the recent messages each time is how every chat app works with
+  stateless models.
+- **Habits in localStorage.** A personal tracker that never leaves your
+  computer; no accounts or server storage. Each occurrence has a key
+  (visit : game : move index : move) so nothing is counted twice.
+- **No random values during rendering.** Next.js pre-renders the page on
+  the server; a random game id made during rendering would be baked into
+  the HTML (Next warns about it). The visit id is made the first time a
+  habit is saved, in an effect.
+- **Settings moved to the header.** The header was nearly empty while the
+  side columns ran out of height on laptops; settings change rarely, so a
+  slim toolbar fits them. Now 1280×800 and 1880×990 both fit with no scrolling.
+- **One shared streaming helper** for /api/coach and /api/chat, so error
+  handling and cancelling are written once.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -536,3 +611,9 @@ line can briefly repeat a move).
   "board", "side") and rearrange them per screen size.
 - **Candidate moves** — the few best options in a position; strong players
   always compare candidates before moving.
+- **Session memory** — the earlier messages of a conversation, sent along
+  with each new question so a stateless model can follow it.
+- **localStorage** — a small key-value store each website gets in your
+  browser; survives closing the tab, stays on your computer.
+- **Idempotent** — doing something twice has the same effect as once (a
+  habit saved twice is still counted once).

@@ -11,7 +11,9 @@
  *   - Stockfish's better move AND the line that follows it,
  *   - the opponent's best reply to the move played (that's usually WHY a
  *     mistake is a mistake: "after Ba6, bxa6 just wins the bishop"),
- *   - pieces the move left hanging, and whether it was checkmate.
+ *   - pieces the move left hanging, and whether it was checkmate,
+ *   - a repeated habit (habits.ts), if this move shows one you've shown
+ *     before, so the coach can say "that's the 3rd time…".
  * Every move is written in normal notation (SAN), because that's what the
  * coach should say back to the player.
  *
@@ -47,6 +49,7 @@ export const CoachFactsSchema = z.object({
     .array(z.object({ piece: z.enum(PIECES), square: z.string().length(2), defended: z.boolean(), attacker: z.enum(PIECES) }))
     .max(16),
   checkmate: z.boolean(),
+  habit: z.object({ title: z.string().max(80), times: z.number().int().min(2).max(10000) }).nullable().optional(),
 });
 
 export type CoachFacts = z.infer<typeof CoachFactsSchema>;
@@ -74,6 +77,7 @@ export function buildCoachFacts(
   review: MoveReview,
   before: Evaluation, // position before the move (mover to move)
   after: Evaluation, // position after the move (opponent to move)
+  habit: { title: string; times: number } | null = null, // only when shown at least twice
 ): CoachFacts {
   const checkmate = new Chess(move.after).isCheckmate();
   return {
@@ -91,5 +95,6 @@ export function buildCoachFacts(
     opponentReply: checkmate ? [] : lineToSan(move.after, after.pv),
     hanging: review.hanging.map((h) => ({ piece: h.piece, square: h.square, defended: h.defended, attacker: h.cheapestAttacker })),
     checkmate,
+    habit,
   };
 }

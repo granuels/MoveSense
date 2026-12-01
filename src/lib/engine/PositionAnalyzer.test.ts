@@ -41,6 +41,19 @@ describe("PositionAnalyzer", () => {
     expect(engine.searched).toEqual(["B", "A", "C"]);
   });
 
+  it("evaluate() jumps the queue and resolves with the finished result", async () => {
+    const engine = fakeEngine();
+    const analyzer = new PositionAnalyzer(engine, () => {});
+    analyzer.want(["C", "B", "A"]);
+    const result = analyzer.evaluate("WHATIF");
+    await settle();
+    expect(engine.searched.slice(0, 2)).toEqual(["C", "WHATIF"]); // C was already running
+    expect((await result).bestMove).toBe("move-WHATIF");
+    // Asking again is instant: no second search.
+    await analyzer.evaluate("WHATIF");
+    expect(engine.searched.filter((f) => f === "WHATIF")).toHaveLength(1);
+  });
+
   it("follows a list that changes mid-work (e.g. after Undo) and stops after dispose", async () => {
     const engine = fakeEngine();
     const analyzer = new PositionAnalyzer(engine, () => {});

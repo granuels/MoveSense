@@ -53,7 +53,11 @@ grounded in engine facts. Portfolio/resume project.
 - [x] Phase 4: AI coach: /api/coach route (Zod-validated fact sheet → Claude
       Haiku 5.5, effort low, COACH_MODEL override) streamed as SSE; useCoach
       (your moves only, cached, AbortController); evaluations keep the PV line.
-- [ ] Phase 5: what-if chat with session memory, Rewind & Retry, habit tracker
+- [x] Phase 5: Ask the coach (/api/chat, useChat memory of 12 messages,
+      what-if moves checked by Stockfish via whatif.ts + analyzer.evaluate),
+      Rewind & Retry (button + clickable mistakes in MoveList), habit tracker
+      (habits.ts, useHabits in localStorage, HabitsCard, habit in coach facts).
+      Settings now a header toolbar. stream.server.ts shared by both AI routes.
 - [ ] Phase 6: Chess.com/Lichess/PGN importer, turning points, post-game report
 - [ ] Phase 7: Zod validation, 429 handling, TTFT/token metrics, tests, README,
       architecture diagram, deploy

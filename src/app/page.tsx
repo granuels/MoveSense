@@ -5,40 +5,52 @@
  *   useChessGame    (the game: rules via chess.js)
  *   useBotOpponent  (when it's the bot's turn: ask Stockfish, play its move)
  *   useGameAnalysis (a second, full-strength Stockfish: evaluates every
- *                    position, top 3 lines → eval bar, grades, your options)
+ *                    position, top 3 lines; also checks "what if" moves)
  *   reviewGame      (pure: evaluations → a grade for every move)
  *   toCandidates    (pure: top 3 lines → "Your best moves")
- *   useCoach        (your latest move's facts → /api/coach → Claude)
+ *   useCoach        (your latest move's facts → /api/coach → Claude's note)
+ *   useChat         ("Ask the coach": question + memory + facts → /api/chat)
+ *   detectHabits + useHabits (repeated mistakes, remembered across games)
  *
  * LAYOUT: three columns on wide screens (the `.play` grid in globals.css):
- *   [ The Coach ]   [ players + eval bar + board ]   [ Best moves · Moves · Settings ]
- * Medium screens: board on the left, coach + the rest stacked on the right.
- * Phones: everything stacked. The board's size is the CSS variable --board,
- * the largest square that fits beside the columns and within the height.
+ *   header: MoveSense ............ settings toolbar (GameSettings)
+ *   [ The Coach + chat ]   [ players + eval bar + board ]   [ Best moves · Moves · Habits ]
  *
- * The only decisions made here are "game glue": who may move, Undo going
- * back to your turn, choosing a side starting a new game, which arrow to draw.
+ * The decisions made here are "game glue": who may move, Undo going back
+ * to your turn, Rewind & Retry, new games, which arrow to draw.
  */
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BestMoves } from "@/components/BestMoves";
 import { ChessBoard } from "@/components/ChessBoard";
-import { CoachPanel } from "@/components/CoachPanel";
+import { CoachPanel, type RetryState } from "@/components/CoachPanel";
 import { EvalBar } from "@/components/EvalBar";
 import { GameOverBanner } from "@/components/GameOverBanner";
 import { GameSettings, type Settings } from "@/components/GameSettings";
+import { HabitsCard } from "@/components/HabitsCard";
 import { MoveList } from "@/components/MoveList";
 import { PlayerBar } from "@/components/PlayerBar";
 import { useBotOpponent } from "@/hooks/useBotOpponent";
+import { useChat } from "@/hooks/useChat";
 import { useChessGame } from "@/hooks/useChessGame";
 import { useCoach } from "@/hooks/useCoach";
 import { useGameAnalysis } from "@/hooks/useGameAnalysis";
+import { clearHabits, recordHabits, useHabits, type FoundHabit } from "@/hooks/useHabits";
 import { toCandidates } from "@/lib/chess/candidates";
+import type { MoveLabel } from "@/lib/chess/classify";
 import { describeStatus, type GameStatus } from "@/lib/chess/gameStatus";
+import { detectHabits, HABITS } from "@/lib/chess/habits";
 import { reviewGame } from "@/lib/chess/review";
+import { formatMoveList, type ChatRequest } from "@/lib/coach/chat";
 import { buildCoachFacts } from "@/lib/coach/facts";
-import { uciToMove } from "@/lib/engine/uci";
+import { describeWhatIf, findMentionedMoves } from "@/lib/coach/whatif";
+import { formatScore, uciToMove } from "@/lib/engine/uci";
+
+// How bad each grade is (for "was the retry better?").
+const RANK: Record<MoveLabel, number> = { best: 0, good: 1, inaccuracy: 2, mistake: 3, blunder: 4 };
+const BAD_LABELS = new Set<MoveLabel>(["inaccuracy", "mistake", "blunder"]);
+
 
 export default function Home() {
   const game = useChessGame();
@@ -48,17 +60,23 @@ export default function Home() {
     guided: true,
     coach: true,
   });
+  // Games are numbered within this visit; the chat and habit keys use it.
+  const [gameNumber, setGameNumber] = useState(1);
+  const gameId = String(gameNumber);
   // Which "best move" the mouse is over, remembered WITH its position so it
   // can't point at a move from an earlier position.
   const [hovered, setHovered] = useState<{ fen: string; uci: string } | null>(null);
   // The final position whose game-over banner was closed ("Look at the board").
   const [bannerClosedAt, setBannerClosedAt] = useState<string | null>(null);
+  // Rewind & Retry: the position you went back to, and the move you're retrying.
+  const [retry, setRetry] = useState<{ fen: string; san: string; label: MoveLabel } | null>(null);
 
   const you = settings.playerColor;
   const bot = you === "w" ? "b" : "w";
   const sideToMove = game.fen.split(" ")[1] as "w" | "b"; // FEN field 2 = whose turn
   const playing = game.status.kind === "playing";
   const turn = playing ? sideToMove : null; // null = game over
+  const yourTurn = turn === you;
 
   const { thinking } = useBotOpponent({ fen: game.fen, botToMove: turn === bot, elo: settings.elo, makeMove: game.makeMove });
   // Always on (even without guided play): move grading needs it.
@@ -67,44 +85,119 @@ export default function Home() {
   // recompute when the moves or the evaluations actually change.
   const reviews = useMemo(() => reviewGame(game.moves, analysis.evaluations), [game.moves, analysis.evaluations]);
   const yourLast = game.moves.findLastIndex((m) => m.color === you);
-
-  // The coach explains your latest move once Stockfish has graded it.
   const lastReview = yourLast === -1 ? null : reviews[yourLast];
+
+  // ---- Habits: record every graded move of yours (idempotent, see useHabits) ----
+  const { summary: habitSummary, occurrences: habitOccurrences, games: habitGames, visitKey } = useHabits();
+  // Each occurrence is keyed "<game>:<move index>:<move>", so it's counted once.
+  useEffect(() => {
+    const found: FoundHabit[] = [];
+    game.moves.forEach((m, i) => {
+      const review = reviews[i];
+      if (m.color !== you || !review) return;
+      for (const habit of detectHabits(m, review, i)) found.push({ habit, localKey: `${gameId}:${i}:${m.uci}`, localGame: gameId, san: m.san });
+    });
+    recordHabits(found);
+  }, [reviews, game.moves, you, gameId]);
+
+  // If your last move repeats a habit, tell the coach how many times (counting
+  // only OTHER moves, so the number doesn't change once this one is saved).
+  let habitTitle: string | null = null;
+  let habitTimes = 0;
+  if (yourLast !== -1 && lastReview) {
+    const key = `${visitKey}:${gameId}:${yourLast}:${game.moves[yourLast].uci}`;
+    for (const id of detectHabits(game.moves[yourLast], lastReview, yourLast)) {
+      const times = habitOccurrences.filter((o) => o.habit === id && o.key !== key).length + 1;
+      if (times >= 2) {
+        habitTitle = HABITS[id].title;
+        habitTimes = times;
+        break;
+      }
+    }
+  }
+
+  // ---- The coach's note on your latest move ----
   const coachFacts = useMemo(() => {
     if (yourLast === -1 || !lastReview) return null;
     const move = game.moves[yourLast];
     const before = analysis.evaluations.get(move.before);
     const after = analysis.evaluations.get(move.after);
-    return before && after ? buildCoachFacts(move, yourLast, lastReview, before, after) : null;
-  }, [yourLast, lastReview, game.moves, analysis.evaluations]);
+    const habit = habitTitle ? { title: habitTitle, times: habitTimes } : null;
+    return before && after ? buildCoachFacts(move, yourLast, lastReview, before, after, habit) : null;
+  }, [yourLast, lastReview, game.moves, analysis.evaluations, habitTitle, habitTimes]);
   const coach = useCoach(coachFacts, settings.coach);
 
-  // Your best moves: Stockfish's top lines for the current position, once it
-  // has looked deep enough (depth 10+) that the list won't jump around.
+  // ---- Your best moves: Stockfish's top lines, once it's looked deep enough ----
   const current = analysis.evaluations.get(game.fen);
-  const yourTurn = turn === you;
   const candidates = useMemo(
     () => (yourTurn && current && (current.final || current.depth >= 10) ? toCandidates(game.fen, current) : []),
     [yourTurn, current, game.fen],
   );
-  const optionsState = !settings.guided
-    ? "off"
-    : !playing
-      ? "over"
-      : !yourTurn
-        ? "waiting"
-        : candidates.length === 0
-          ? "loading"
-          : "ready";
+  const optionsState = !settings.guided ? "off" : !playing ? "over" : !yourTurn ? "waiting" : candidates.length === 0 ? "loading" : "ready";
   const gameOver = gameOverInfo(game.status, you, settings.elo, game.history.length);
   const highlighted =
-    optionsState !== "ready"
-      ? null
-      : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
+    optionsState !== "ready" ? null : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
+
+  // ---- Ask the coach: build the fact sheet for a question ----
+  const { evaluate } = analysis;
+  const prepareChat = useCallback(
+    async (question: string): Promise<ChatRequest["context"]> => {
+      // Any move named in the question is checked by Stockfish first.
+      const mentioned = findMentionedMoves(question, { instead: yourLast === -1 ? null : game.moves[yourLast].before, now: game.fen });
+      const whatIfs = await Promise.all(
+        mentioned.map(async (m) => {
+          const [before, after] = await Promise.all([evaluate(m.fenBefore), evaluate(m.fenAfter)]);
+          return describeWhatIf(m, before, after);
+        }),
+      );
+      return {
+        you,
+        moves: formatMoveList(game.history),
+        lastMove: coachFacts,
+        options: candidates.map((c) => ({ san: c.san, score: formatScore(c.score), line: c.line })),
+        whatIfs,
+        habits: habitSummary.slice(0, 4).map((h) => ({ title: h.title, times: h.times })),
+        gameOver: gameOver?.detail ?? null,
+      };
+    },
+    [yourLast, game.moves, game.fen, game.history, evaluate, you, coachFacts, candidates, habitSummary, gameOver?.detail],
+  );
+  const chat = useChat(gameId, prepareChat);
+  const suggestions = [
+    ...(lastReview && BAD_LABELS.has(lastReview.label) ? ["Why was that a mistake?"] : []),
+    ...(lastReview && lastReview.label !== "best" && lastReview.bestSan ? [`Why is ${lastReview.bestSan} better?`] : []),
+    ...(yourTurn && yourLast !== -1 ? ["What should I do now?"] : []),
+    ...(habitSummary.length > 0 ? ["How do I fix my habits?"] : []),
+    ...(yourLast === -1 ? ["How should I start the game?", "What should I aim for?"] : []),
+  ].slice(0, 3);
+
+  // ---- Rewind & Retry ----
+  let retryView: RetryState | null = null;
+  if (retry) {
+    if (game.fen === retry.fen) retryView = { firstSan: retry.san, firstLabel: retry.label, outcome: "waiting" };
+    else if (yourLast !== -1 && game.moves[yourLast].before === retry.fen && lastReview) {
+      const better = RANK[lastReview.label] < RANK[retry.label];
+      retryView = { firstSan: retry.san, firstLabel: retry.label, outcome: better ? "better" : "not-better" };
+    }
+  }
+  /** Go back to just before your move number `index` and try it again. */
+  function retryFrom(index: number) {
+    const move = game.moves[index];
+    const label = reviews[index]?.label;
+    if (!move || !label) return;
+    game.undo(game.history.length - index);
+    setRetry({ fen: move.before, san: move.san, label });
+  }
+
+  function startNewGame() {
+    game.reset();
+    setGameNumber((n) => n + 1);
+    setRetry(null);
+  }
 
   function changeSettings(changes: Partial<Settings>) {
     setSettings((s) => ({ ...s, ...changes }));
-    if (changes.playerColor) game.reset(); // new side → new game
+    if (changes.playerColor) startNewGame(); // new side → new game
   }
 
   function playOption(uci: string) {
@@ -124,14 +217,12 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[110rem] flex-col gap-5 px-6 py-5">
-      <header className="flex items-center justify-between gap-4">
+      <header className="relative z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold tracking-wide">
           <span className="grid size-9 place-items-center rounded-full border border-gilt/60 bg-card text-xl text-accent shadow-sm">♞</span>
           MoveSense
         </h1>
-        <p className="hidden font-display text-xs font-bold tracking-[0.2em] text-muted uppercase sm:block">
-          A chess coach · grounded in Stockfish
-        </p>
+        <GameSettings settings={settings} onChange={changeSettings} />
       </header>
 
       <div className="play">
@@ -142,9 +233,12 @@ export default function Home() {
           move={yourLast === -1 ? null : { number: Math.floor(yourLast / 2) + 1, san: game.moves[yourLast].san, color: you }}
           review={lastReview}
           coach={coach}
+          retry={retryView}
+          onRetry={() => yourLast !== -1 && retryFrom(yourLast)}
+          chat={settings.coach ? { messages: chat.messages, busy: chat.busy, suggestions, onAsk: chat.ask } : null}
           onUndo={undo}
           canUndo={yourMovesMade > 0}
-          onReset={game.reset}
+          onReset={startNewGame}
         />
 
         <div className="flex flex-col gap-3 [grid-area:board]">
@@ -161,7 +255,7 @@ export default function Home() {
             {settings.guided && <EvalBar score={analysis.score} orientation={orientation} result={resultOf(game.status)} />}
             <div className="relative w-(--board)">
               {gameOver && bannerClosedAt !== game.fen && (
-                <GameOverBanner {...gameOver} onNewGame={game.reset} onClose={() => setBannerClosedAt(game.fen)} />
+                <GameOverBanner {...gameOver} onNewGame={startNewGame} onClose={() => setBannerClosedAt(game.fen)} />
               )}
               <ChessBoard
                 fen={game.fen}
@@ -185,7 +279,7 @@ export default function Home() {
           />
         </div>
 
-        <div className="flex flex-col gap-5 [grid-area:side]">
+        <div className="flex flex-col gap-3 [grid-area:side]">
           <BestMoves
             state={optionsState}
             candidates={candidates}
@@ -194,8 +288,14 @@ export default function Home() {
             onPlay={playOption}
             onTurnOn={() => changeSettings({ guided: true })}
           />
-          <MoveList className="flex-1" history={game.history} labels={reviews.map((r) => r?.label ?? null)} />
-          <GameSettings settings={settings} onChange={changeSettings} />
+          <MoveList
+            className="flex-1"
+            history={game.history}
+            labels={reviews.map((r) => r?.label ?? null)}
+            canRetry={(i) => game.moves[i]?.color === you && BAD_LABELS.has(reviews[i]?.label ?? "best")}
+            onRetry={retryFrom}
+          />
+          <HabitsCard summary={habitSummary} games={habitGames} onClear={clearHabits} />
         </div>
       </div>
     </main>

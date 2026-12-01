@@ -33,7 +33,7 @@ const ROMAN = ["I", "II", "III", "IV", "V"];
 export function BestMoves({ state, candidates, highlighted, onHover, onPlay, onTurnOn }: Props) {
   return (
     <Card title="Your Best Moves">
-      <div className="px-4 pt-1 pb-4">
+      <div className="px-4 pt-1 pb-3">
         {state === "off" && (
           <p className="px-1 text-sm text-muted">
             Guided play is off.{" "}
@@ -46,14 +46,14 @@ export function BestMoves({ state, candidates, highlighted, onHover, onPlay, onT
         {state === "over" && <p className="px-1 text-sm text-muted italic">The game is over.</p>}
         {state === "loading" && <p className="animate-pulse px-1 text-sm text-muted">Stockfish is weighing your options…</p>}
         {state === "ready" && (
-          <ol className="flex flex-col gap-1.5" onMouseLeave={() => onHover(null)}>
+          <ol className="flex flex-col gap-1" onMouseLeave={() => onHover(null)}>
             {candidates.map((c) => (
               <li key={c.uci}>
                 <button
                   onClick={() => onPlay(c.uci)}
                   onMouseEnter={() => onHover(c.uci)}
                   onFocus={() => onHover(c.uci)}
-                  className={`flex w-full items-center gap-3 rounded-md border px-2.5 py-2 text-left transition ${
+                  className={`flex w-full items-center gap-3 rounded-md border px-2.5 py-1.5 text-left transition ${
                     highlighted === c.uci ? "border-accent/60 bg-accent/8" : "border-transparent hover:bg-wash"
                   }`}
                   title="Click to play this move"

@@ -3,6 +3,10 @@
  * each with its grade symbol (★ ✓ ?! ? ??) once Stockfish has graded it.
  * The newest move is highlighted and the list scrolls itself to the bottom.
  *
+ * REWIND & RETRY: your inaccuracies, mistakes and blunders are clickable
+ * (with a ↺). Clicking one takes the game back to just before it, so you can
+ * try a better move there.
+ *
  * HOW IT FITS THE COLUMN (wide screens)
  * The list sits in an `absolute inset-0` layer inside a flex-1 box. Absolute
  * content doesn't make its parent taller, so a long game scrolls INSIDE the
@@ -19,6 +23,8 @@ import { MOVE_LABELS } from "./moveLabels";
 type Props = {
   history: string[]; // ["e4", "e5", "Nf3", …]
   labels: (MoveLabel | null)[]; // grade of each move (null = not graded yet)
+  canRetry?: (index: number) => boolean; // is this one of YOUR mistakes?
+  onRetry?: (index: number) => void; // go back to just before move `index`
   className?: string;
 };
 
@@ -26,7 +32,7 @@ const Dot = ({ color }: { color: "w" | "b" }) => (
   <span className={`size-2.5 shrink-0 rounded-full ring-1 ring-muted/60 ${color === "w" ? "bg-white" : "bg-[#1c1730]"}`} />
 );
 
-export function MoveList({ history, labels, className = "" }: Props) {
+export function MoveList({ history, labels, canRetry, onRetry, className = "" }: Props) {
   const rows: { num: number; white: string; black?: string }[] = [];
   for (let i = 0; i < history.length; i += 2) rows.push({ num: i / 2 + 1, white: history[i], black: history[i + 1] });
   const latest = history.length - 1;
@@ -38,16 +44,30 @@ export function MoveList({ history, labels, className = "" }: Props) {
 
   const cell = (san: string | undefined, index: number) => {
     const label = labels[index];
-    return (
-      <span className={`justify-self-start rounded px-2 py-0.5 ${index === latest ? "bg-gilt/20 font-bold" : ""}`}>
+    const content = (
+      <>
         {san ?? ""}
         {san && label && (
           <span className={`ml-1 text-xs font-bold ${MOVE_LABELS[label].text}`} title={MOVE_LABELS[label].name}>
             {MOVE_LABELS[label].symbol}
           </span>
         )}
-      </span>
+      </>
     );
+    const base = `justify-self-start rounded px-2 py-0.5 ${index === latest ? "bg-gilt/20 font-bold" : ""}`;
+    if (san && onRetry && canRetry?.(index)) {
+      return (
+        <button
+          onClick={() => onRetry(index)}
+          title="Go back and retry this move"
+          className={`${base} group text-left transition hover:bg-accent/10`}
+        >
+          {content}
+          <span className="ml-1 text-xs text-accent opacity-50 group-hover:opacity-100">↺</span>
+        </button>
+      );
+    }
+    return <span className={base}>{content}</span>;
   };
 
   return (

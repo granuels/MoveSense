@@ -18,7 +18,7 @@
  */
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PositionAnalyzer, type Evaluation } from "@/lib/engine/PositionAnalyzer";
 import { toWhitePov } from "@/lib/engine/uci";
 import { useEngine } from "./useEngine";
@@ -46,11 +46,18 @@ export function useGameAnalysis(positions: string[]) {
     analyzerRef.current?.want([...positions].reverse());
   }, [positions]);
 
+  // On-demand check of any position (used by the chat's "what if" moves).
+  const evaluate = useCallback((fen: string): Promise<Evaluation> => {
+    const analyzer = analyzerRef.current;
+    return analyzer ? analyzer.evaluate(fen) : Promise.reject(new Error("The analysis engine isn't ready yet."));
+  }, []);
+
   const current = positions[positions.length - 1];
   const latestFen = positions.findLast((fen) => evaluations.has(fen));
   const latest = latestFen ? evaluations.get(latestFen) : undefined;
 
   return {
+    evaluate,
     evaluations,
     score: latestFen && latest ? toWhitePov(latest.score, sideToMove(latestFen)) : null, // White's view
     bestMove: evaluations.get(current)?.bestMove ?? null,

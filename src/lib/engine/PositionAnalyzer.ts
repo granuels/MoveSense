@@ -24,6 +24,11 @@
  * is never cut short just because a new move was played: its result is
  * needed for grading.
  *
+ * ON-DEMAND CHECKS (evaluate)
+ * The chat ("what if I play Nf3?") needs a position that isn't part of the
+ * game. evaluate(fen) puts it at the FRONT of the to-do list and returns a
+ * promise that resolves with the finished evaluation.
+ *
  * LIVE UPDATES
  * While a position is being searched, each deeper result is stored with
  * `final: false` (the eval bar uses these so it moves straight away). When
@@ -60,6 +65,8 @@ const toLine = (info: InfoLine): EngineLine => ({ score: info.score, pv: info.pv
 export class PositionAnalyzer {
   private results = new Map<string, Evaluation>();
   private wanted: string[] = [];
+  private urgent: string[] = []; // on-demand checks, done before everything else
+  private waiters = new Map<string, ((e: Evaluation) => void)[]>();
   private running = false;
   private disposed = false;
 
@@ -75,12 +82,24 @@ export class PositionAnalyzer {
     void this.work();
   }
 
+  /** Evaluate one position as soon as possible (even if it isn't in the game). */
+  evaluate(fen: string): Promise<Evaluation> {
+    const done = this.results.get(fen);
+    if (done?.final) return Promise.resolve(done);
+    return new Promise((resolve) => {
+      this.waiters.set(fen, [...(this.waiters.get(fen) ?? []), resolve]);
+      if (!this.urgent.includes(fen)) this.urgent.push(fen);
+      void this.work();
+    });
+  }
+
   dispose() {
     this.disposed = true;
   }
 
   private nextJob(): string | undefined {
-    return this.wanted.find((fen) => !this.results.get(fen)?.final);
+    const pending = (fen: string) => !this.results.get(fen)?.final;
+    return this.urgent.find(pending) ?? this.wanted.find(pending);
   }
 
   /** The work loop. Only one runs at a time; want() just updates the list it reads. */
@@ -128,6 +147,11 @@ export class PositionAnalyzer {
   private store(fen: string, evaluation: Evaluation) {
     if (this.disposed) return;
     this.results.set(fen, evaluation);
+    if (evaluation.final) {
+      this.urgent = this.urgent.filter((f) => f !== fen);
+      for (const resolve of this.waiters.get(fen) ?? []) resolve(evaluation);
+      this.waiters.delete(fen);
+    }
     // A NEW Map each time: React only re-renders when it sees a new object.
     this.onUpdate(new Map(this.results));
   }
