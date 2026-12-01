@@ -19,7 +19,7 @@
  *      game's turning points.
  *
  * LAYOUT: the same grid as the Play page:
- *   [ ♞ Play | Review ]
+ *   [ ♞ Play | Import & Review ]
  *   [ Game report + chat ]   [ players + board + ◀ ▶ ]   [ graph · summary · moves ]
  * Before a game is loaded, the left column is the import panel.
  *

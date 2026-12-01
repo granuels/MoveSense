@@ -6,7 +6,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Review a game · MoveSense",
+  title: "Import & review a game · MoveSense",
   description: "Import a game from Lichess, Chess.com or a PGN and get a move-by-move review.",
 };
 

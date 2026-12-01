@@ -1,7 +1,9 @@
 /**
  * BrandNav.tsx — the small row at the top of a column: the ♞ logo and two
- * tabs, "Play" (/) and "Review" (/review). Anything passed as children
- * (e.g. the phone-only Settings button) sits at the right end.
+ * tabs, "Play" (/) and "Import & Review" (/review). The second tab says
+ * "Import" on purpose: the page is for games you played ELSEWHERE.
+ * Anything passed as children (e.g. the phone-only Settings button) sits
+ * at the right end.
  *
  * <Link> (from next/link) switches pages WITHOUT reloading the whole site,
  * and usePathname() tells us which page we're on, to highlight its tab.
@@ -14,7 +16,7 @@ import type { ReactNode } from "react";
 
 const TABS = [
   { href: "/", label: "Play" },
-  { href: "/review", label: "Review" },
+  { href: "/review", label: "Import & Review" },
 ];
 
 export function BrandNav({ children }: { children?: ReactNode }) {
@@ -33,7 +35,7 @@ export function BrandNav({ children }: { children?: ReactNode }) {
               key={t.href}
               href={t.href}
               aria-current={active ? "page" : undefined}
-              className={`px-3 py-1 font-semibold transition ${active ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink"}`}
+              className={`px-3 py-1 font-semibold whitespace-nowrap transition ${active ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink"}`}
             >
               {t.label}
             </Link>

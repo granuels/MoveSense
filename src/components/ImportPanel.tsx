@@ -45,7 +45,7 @@ const remembered = (source: Source) => {
 export function ImportPanel({ onLoad }: Props) {
   const [tab, setTab] = useState<Tab>("lichess");
   return (
-    <Card title="Review a Game" className="min-h-0 flex-1">
+    <Card title="Import Your Game" className="min-h-0 flex-1">
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-2 pb-5">
         <p className="text-sm text-muted">
           Bring in a game you played anywhere. Stockfish grades every move, finds the turning points, and the coach writes you a report.

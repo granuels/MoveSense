@@ -628,7 +628,7 @@ button (hidden from 768px up). Both report changes to the same
 ## Phase 6 — Review your real games (import, turning points, report)
 
 ### What it does
-A second page, **/review** (the "Review" tab next to "Play"):
+A second page, **/review** (the "Import & Review" tab next to "Play"):
 1. **Bring a game**: type your **Lichess** or **Chess.com** username and
    pick one of your 10 latest games, or **paste a PGN** from anywhere.
 2. **Every move is graded** by Stockfish (same grades as the Play page),
