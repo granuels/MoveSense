@@ -21,8 +21,8 @@ grounded in engine facts. Portfolio/resume project.
 - chess.js v1 (rules; `move()` throws on illegal moves) + react-chessboard v5
   (uses a single `options` prop).
 - Stockfish runs in the browser in a Web Worker (lite-single WASM build).
-- LLM: Claude via the Anthropic API, called only from server-side API routes
-  (keeps the key secret). Core principle: code and Stockfish compute chess truth;
+- LLM: Claude (Haiku 5.5 by default) via the Anthropic API, called only from
+  server-side API routes (keeps the key secret; ANTHROPIC_API_KEY in .env.local). Core principle: code and Stockfish compute chess truth;
   the LLM only explains it.
 
 ## Layout
@@ -43,7 +43,10 @@ grounded in engine facts. Portfolio/resume project.
       drop in winning chances (Lichess thresholds 5/10/15), centipawn loss,
       hanging-piece heuristic, review card + list symbols. Analysis engine now
       evaluates every position once (PositionAnalyzer, newest first, by FEN).
-- [ ] Phase 4: AI coach: engine-grounded prompts, SSE streaming, AbortController
+- [x] Look: "editorial minimal" (colour tokens in globals.css, Inter, stone board).
+- [x] Phase 4: AI coach: /api/coach route (Zod-validated fact sheet → Claude
+      Haiku 5.5, effort low, COACH_MODEL override) streamed as SSE; useCoach
+      (your moves only, cached, AbortController); evaluations keep the PV line.
 - [ ] Phase 5: what-if chat with session memory, Rewind & Retry, habit tracker
 - [ ] Phase 6: Chess.com/Lichess/PGN importer, turning points, post-game report
 - [ ] Phase 7: Zod validation, 429 handling, TTFT/token metrics, tests, README,

@@ -15,6 +15,7 @@ function play(...sans: string[]): PlayedMove[] {
 const evaluation = (cp: number, bestMove: string | null, final = true): Evaluation => ({
   score: { type: "cp", value: cp },
   bestMove,
+  pv: bestMove ? [bestMove] : [],
   depth: 16,
   final,
 });

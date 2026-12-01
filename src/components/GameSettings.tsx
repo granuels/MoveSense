@@ -1,6 +1,7 @@
 /**
  * GameSettings.tsx — controls for the computer game: opponent strength,
- * which side you play, and engine hints (eval bar, best-move arrow).
+ * which side you play, engine hints (eval bar, best-move arrow), and whether
+ * the AI coach explains your moves (off = no requests, no cost).
  * "Dumb": shows the current values and reports changes upward.
  *
  * Choosing a side starts a new game (switching sides mid-game would hand
@@ -13,6 +14,7 @@ export type Settings = {
   playerColor: "w" | "b";
   showEval: boolean;
   showBestMove: boolean;
+  coach: boolean;
 };
 
 type Props = {
@@ -24,7 +26,7 @@ const label = "text-[11px] font-medium uppercase tracking-[0.14em] text-muted";
 
 export function GameSettings({ settings, onChange }: Props) {
   return (
-    <div className="flex flex-col gap-4 border-b border-rule px-6 py-4">
+    <div className="flex shrink-0 flex-col gap-4 border-b border-rule px-6 py-4">
       {/* Strength */}
       <label className="flex flex-col gap-2">
         <span className="flex items-baseline justify-between">
@@ -61,9 +63,10 @@ export function GameSettings({ settings, onChange }: Props) {
       </div>
 
       {/* Hints */}
-      <div className="flex gap-5 text-sm">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <Toggle checked={settings.showEval} onChange={(v) => onChange({ showEval: v })} text="Eval bar" />
         <Toggle checked={settings.showBestMove} onChange={(v) => onChange({ showBestMove: v })} text="Best move" />
+        <Toggle checked={settings.coach} onChange={(v) => onChange({ coach: v })} text="AI coach" />
       </div>
     </div>
   );
@@ -71,7 +74,7 @@ export function GameSettings({ settings, onChange }: Props) {
 
 function Toggle({ checked, onChange, text }: { checked: boolean; onChange: (v: boolean) => void; text: string }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2">
+    <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-ink" />
       {text}
     </label>

@@ -28,7 +28,7 @@ describe("PositionAnalyzer", () => {
     analyzer.want(["C", "B", "A"]); // newest first
     await settle();
     expect(engine.searched).toEqual(["C", "B", "A"]);
-    expect(latest.get("B")).toEqual({ score: { type: "cp", value: 1 }, bestMove: "move-B", depth: 16, final: true });
+    expect(latest.get("B")).toEqual({ score: { type: "cp", value: 1 }, bestMove: "move-B", pv: ["move-B"], depth: 16, final: true });
   });
 
   it("never analyses the same position twice", async () => {

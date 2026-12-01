@@ -7,6 +7,7 @@
  *   useGameAnalysis (a second, full-strength Stockfish: evaluates every
  *                    position → eval bar, best-move arrow, move grades)
  *   reviewGame (pure: evaluations → a grade for every move)
+ *   useCoach (your latest move's facts → /api/coach → Claude's explanation)
  *        ↓ props                                         ↑ callbacks
  *   PlayerBar · EvalBar · ChessBoard · PlayerBar   +   GamePanel
  *                                    (MoveReviewCard + GameSettings inside)
@@ -31,10 +32,12 @@ import { GameSettings, type Settings } from "@/components/GameSettings";
 import { MoveReviewCard } from "@/components/MoveReviewCard";
 import { PlayerBar } from "@/components/PlayerBar";
 import { useBotOpponent } from "@/hooks/useBotOpponent";
+import { useCoach } from "@/hooks/useCoach";
 import { useChessGame } from "@/hooks/useChessGame";
 import { useGameAnalysis } from "@/hooks/useGameAnalysis";
 import { describeStatus, type GameStatus } from "@/lib/chess/gameStatus";
 import { reviewGame } from "@/lib/chess/review";
+import { buildCoachFacts } from "@/lib/coach/facts";
 import { uciToMove } from "@/lib/engine/uci";
 
 export default function Home() {
@@ -44,6 +47,7 @@ export default function Home() {
     playerColor: "w",
     showEval: true,
     showBestMove: false,
+    coach: true,
   });
 
   const you = settings.playerColor;
@@ -59,6 +63,17 @@ export default function Home() {
   // recompute when the moves or the evaluations actually change.
   const reviews = useMemo(() => reviewGame(game.moves, analysis.evaluations), [game.moves, analysis.evaluations]);
   const yourLast = game.moves.findLastIndex((m) => m.color === you);
+
+  // The coach explains your latest move once Stockfish has graded it.
+  const lastReview = yourLast === -1 ? null : reviews[yourLast];
+  const coachFacts = useMemo(() => {
+    if (yourLast === -1 || !lastReview) return null;
+    const move = game.moves[yourLast];
+    const before = analysis.evaluations.get(move.before);
+    const after = analysis.evaluations.get(move.after);
+    return before && after ? buildCoachFacts(move, yourLast, lastReview, before, after) : null;
+  }, [yourLast, lastReview, game.moves, analysis.evaluations]);
+  const coach = useCoach(coachFacts, settings.coach);
 
   function changeSettings(changes: Partial<Settings>) {
     setSettings((s) => ({ ...s, ...changes }));
@@ -146,7 +161,8 @@ export default function Home() {
           >
             <MoveReviewCard
               move={yourLast === -1 ? null : { number: Math.floor(yourLast / 2) + 1, san: game.moves[yourLast].san, color: you }}
-              review={yourLast === -1 ? null : reviews[yourLast]}
+              review={lastReview}
+              coach={coach}
             />
             <GameSettings settings={settings} onChange={changeSettings} />
           </GamePanel>

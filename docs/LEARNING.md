@@ -299,6 +299,91 @@ waits for finished ones, so a grade never flickers. Analysis now always runs
 
 ---
 
+## Look update — "editorial minimal"
+The first look (dark zinc cards, orange accents, shadows) read like a generic
+template. Now: white (or near-black) paper, black ink, hairline dividers
+instead of cards, small uppercase labels, the Inter typeface, a stone-grey
+board, and ONE accent colour (blue) plus red only for mistakes.
+**How:** all colours are named tokens in `src/app/globals.css` (`paper`,
+`ink`, `muted`, `rule`, `subtle`, `accent`, `signal`); Tailwind turns them
+into classes like `bg-paper` and `text-accent`. Dark mode only swaps the
+token values. Changing the palette is now a one-file edit. (Piece-colour
+badges deliberately use fixed colours: a "black" badge must stay black even
+when the theme's ink turns light.)
+
+---
+
+## Phase 4 — The AI coach
+
+### What it does
+After each of YOUR moves, once Stockfish has graded it, a "Coach" note
+streams in under the grade, word by word, explaining it in plain English:
+> Ba6 puts your bishop on a6, where Black's knight simply takes it: Nxa6, and
+> nothing recaptures… The better move was d4… Before each move, check…
+
+### How the pieces fit
+```
+browser                                    our server                     Anthropic
+Phase 3 review ─► buildCoachFacts ─► POST /api/coach ─► check (Zod) ─► Claude Haiku 5.5
+  (grade, lines, hanging)  (fact sheet)        │                              │
+                                               ◄──── SSE: text, text, …, done ◄─ streaming
+MoveReviewCard ◄── useCoach ◄── streamCoach (reads SSE)
+```
+
+### Files and their jobs
+| File | Job | Analogy |
+|---|---|---|
+| `lib/coach/facts.ts` | Builds the fact sheet (in SAN) + the Zod schema that checks it | The briefing notes |
+| `lib/coach/prompt.ts` | The coach's standing instructions + the fact sheet as text | The brief to the commentator |
+| `lib/coach/sse.ts` | Writes and reads Server-Sent Events | The postal format |
+| `lib/coach/client.ts` | Browser side: POST the facts, read the stream | The phone call |
+| `app/api/coach/route.ts` | Server side: validate, call Claude (secret key), stream back | The switchboard with the key |
+| `hooks/useCoach.ts` | When to ask, cancelling, remembering answers | The assistant who rings for you |
+| `components/MoveReviewCard.tsx` | Shows the note with a blinking cursor while it streams | The note on the scoresheet |
+
+`PositionAnalyzer` now also keeps Stockfish's **line** (first 6 half-moves),
+not just its first move, because the line is what explains WHY.
+
+### What happens after you play Ba6 (step by step)
+1. Phase 3 grades it (blunder, −7.1, best was d4, bishop hanging).
+2. `buildCoachFacts` adds the lines in SAN: Stockfish's better line, and the
+   opponent's best reply to Ba6 (`Nxa6 …`), and checks for checkmate.
+3. `useCoach` sees a new fact sheet and calls `streamCoach`, which POSTs it
+   to `/api/coach`.
+4. The route checks the sheet with Zod, builds the prompt, and calls
+   `client.messages.stream(...)` with model `claude-haiku-5-5`.
+5. Each piece of text Claude writes is forwarded at once as an SSE `text`
+   event; the browser's parser appends it and the card re-renders.
+6. At the end the route sends `done` with timings (time to first text,
+   total) and token counts. Typical: first words after ~0.6 s, done in ~1.7 s,
+   ~500 tokens in and ~200 out: about $0.0002 per explanation.
+7. If you move or undo first, the effect's cleanup calls
+   `controller.abort()`: the browser drops the connection, the route's
+   `request.signal` fires, and the SDK stops the Claude request.
+
+### Key decisions
+- **The key stays on the server.** Only `route.ts` reads `ANTHROPIC_API_KEY`
+  (from `.env.local`, which git ignores). Browser code is public.
+- **Facts in, explanation out.** The model gets a verified fact sheet and is
+  told to mention only moves in it. It explains ideas; it never calculates.
+- **Haiku 5.5, effort "low".** The facts do the hard work, so the fastest,
+  cheapest model is enough (you chose it). `COACH_MODEL` in `.env.local`
+  switches models without code changes.
+- **Streaming (SSE).** The first words show in well under a second instead of
+  waiting for the whole answer. SSE is plain text over one HTTP response:
+  simpler than WebSockets, and all we need (data flows one way).
+- **Validate with Zod.** Anyone can POST to `/api/coach`; the schema rejects
+  anything that isn't a sensible fact sheet (and caps its size).
+- **Cancel with AbortController.** No stale explanations, no paying for
+  words nobody reads.
+- **Only your moves, cached.** Half the cost, and undoing back to a move
+  shows its explanation instantly. The "AI coach" toggle turns it off (no
+  requests at all).
+- **Short by design.** ≤ 3 sentences: it's read after every move, and the
+  panel scrolls that section if a note runs long.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -336,3 +421,21 @@ waits for finished ones, so a grade never flickers. Analysis now always runs
 - **Centipawn loss** — how many centipawns of evaluation a move gave away.
 - **Hanging piece** — a piece the opponent can capture and come out ahead.
 - **Heuristic** — a rule of thumb that's usually right but not always.
+- **API route (Route Handler)** — a server-side function at a URL
+  (`src/app/api/coach/route.ts` → `/api/coach`); runs on our server, never in
+  the browser.
+- **Environment variable** — a setting given to the program from outside the
+  code (`ANTHROPIC_API_KEY` in `.env.local`), so secrets never live in git.
+- **Streaming / SSE (Server-Sent Events)** — the server sends a reply in
+  pieces over one HTTP response as they're produced, instead of all at the end.
+- **AbortController** — the browser's "cancel button" for a request.
+- **Token** — the unit language models read and write (~¾ of a word);
+  pricing is per million tokens.
+- **TTFT (time to first token)** — how long until the first words appear;
+  what the user actually feels as "speed".
+- **Zod / schema** — a description of what valid data looks like, checked at
+  runtime (and turned into a TypeScript type).
+- **Prompt / system prompt** — the text given to the model: standing
+  instructions (system) plus this request's content (the fact sheet).
+- **Grounding** — giving the model verified facts to explain, so it doesn't
+  make things up ("hallucinate").

@@ -33,6 +33,7 @@ import type { Score } from "./uci";
 export type Evaluation = {
   score: Score;
   bestMove: string | null; // UCI, null when the game is over in this position
+  pv: string[]; // the line Stockfish expects (first few moves, UCI); the coach explains it
   depth: number;
   final: boolean; // false = search still running (a live, partial result)
 };
@@ -40,6 +41,7 @@ export type Evaluation = {
 type Engine = { search(req: SearchRequest): Promise<SearchResult> };
 
 export const ANALYSIS_GO = "go depth 16 movetime 1500";
+const PV_LENGTH = 6; // keep the first 6 half-moves of each line: enough to explain an idea
 
 export class PositionAnalyzer {
   private results = new Map<string, Evaluation>();
@@ -80,7 +82,7 @@ export class PositionAnalyzer {
         options: { MultiPV: 1 },
         onInfo: (info) => {
           if (info.multipv === 1) {
-            this.store(fen, { score: info.score, bestMove: info.pv[0] ?? null, depth: info.depth, final: false });
+            this.store(fen, { score: info.score, bestMove: info.pv[0] ?? null, pv: info.pv.slice(0, PV_LENGTH), depth: info.depth, final: false });
           }
         },
       });
@@ -89,6 +91,7 @@ export class PositionAnalyzer {
       this.store(fen, {
         score: top?.score ?? live?.score ?? { type: "cp", value: 0 },
         bestMove: result.bestMove,
+        pv: top?.pv.slice(0, PV_LENGTH) ?? live?.pv ?? [],
         depth: top?.depth ?? live?.depth ?? 0,
         final: true,
       });

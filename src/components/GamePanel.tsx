@@ -76,7 +76,7 @@ export function GamePanel({ statusText, turn, history, labels = [], onUndo, onRe
     >
       <div className="flex flex-col md:absolute md:inset-0">
         {/* Status */}
-        <div className="border-b border-rule px-6 py-4">
+        <div className="shrink-0 border-b border-rule px-6 py-4">
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Status</p>
           <div className="mt-1 flex items-center gap-2.5">
             {turn && <Dot color={turn} />}
@@ -87,7 +87,7 @@ export function GamePanel({ statusText, turn, history, labels = [], onUndo, onRe
         {children}
 
         {/* Moves: header row + scrolling list */}
-        <div className="grid grid-cols-[3rem_1fr_1fr] border-b border-rule px-4 py-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
+        <div className="grid shrink-0 grid-cols-[3rem_1fr_1fr] border-b border-rule px-4 py-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
           <span className="pl-2">#</span>
           <span className="flex items-center gap-1.5 pl-2"><Dot color="w" /> White</span>
           <span className="flex items-center gap-1.5 pl-2"><Dot color="b" /> Black</span>
@@ -112,7 +112,7 @@ export function GamePanel({ statusText, turn, history, labels = [], onUndo, onRe
         </div>
 
         {/* Buttons */}
-        <div className="grid grid-cols-2 gap-2 border-t border-rule px-6 py-4">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-rule px-6 py-4">
           <button
             onClick={onUndo}
             disabled={!canUndo}

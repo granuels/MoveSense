@@ -6,23 +6,27 @@
  *   - how much it cost (pawns, or winning chances when a mate is involved),
  *   - what Stockfish would have played instead,
  *   - any of your pieces the move left hanging.
- * These are exactly the facts the AI coach will explain in Phase 4; for now
- * they're shown as-is.
+ * Under the facts, the AI coach's explanation of them (Phase 4) streams in
+ * word by word, with a blinking cursor while it's still being written.
  */
 import type { PieceSymbol } from "chess.js";
 import type { MoveReview } from "@/lib/chess/review";
+import type { CoachNote } from "@/hooks/useCoach";
 import { MOVE_LABELS } from "./moveLabels";
 
 type Props = {
   move: { number: number; san: string; color: "w" | "b" } | null; // your last move, null if none yet
   review: MoveReview | null; // null = still analysing
+  coach: CoachNote | null; // null = coach switched off (or no move yet)
 };
 
 const PIECE_NAMES: Record<PieceSymbol, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
-export function MoveReviewCard({ move, review }: Props) {
+export function MoveReviewCard({ move, review, coach }: Props) {
   return (
-    <div className="border-b border-rule px-6 py-4">
+    // min-h-0 + overflow: on wide screens, if a long explanation doesn't fit,
+    // this section scrolls instead of pushing the buttons off the panel.
+    <div className="min-h-0 shrink overflow-y-auto border-b border-rule px-6 py-4">
       <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Your last move</p>
       {!move ? (
         <p className="mt-1 text-sm text-muted">Make a move and Stockfish will grade it here.</p>
@@ -41,6 +45,7 @@ export function MoveReviewCard({ move, review }: Props) {
             )}
           </div>
           {review && <Details review={review} />}
+          {review && coach && <Coach note={coach} />}
         </>
       )}
     </div>
@@ -72,5 +77,21 @@ function Details({ review }: { review: MoveReview }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function Coach({ note }: { note: CoachNote }) {
+  return (
+    <div className="mt-3 border-l-2 border-accent pl-3">
+      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Coach</p>
+      {note.status === "error" ? (
+        <p className="mt-1 text-sm text-muted">{note.error}</p>
+      ) : (
+        <p className="mt-1 text-sm leading-relaxed text-ink">
+          {note.text}
+          {note.status === "streaming" && <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-accent align-middle" />}
+        </p>
+      )}
+    </div>
   );
 }
