@@ -1,0 +1,44 @@
+@AGENTS.md
+
+# MoveSense — AI chess coach
+
+A web app: play chess against Stockfish and get coaching from Claude that is
+grounded in engine facts. Portfolio/resume project.
+
+## How to work with the user (important)
+- The user is a **beginner** in React/JavaScript. They don't need to understand
+  every line, but they want the **logic** of everything: what each file does,
+  how data flows, and **why** each choice was made over alternatives.
+- Every new file starts with a plain-English header comment explaining its job and
+  the reasoning behind it.
+- After each phase, add a section to `docs/LEARNING.md` (files table, step-by-step
+  data flow, key decisions with "why", glossary terms) and explain it in chat.
+- Build phase by phase; verify each one (`npm test`, `npm run lint`,
+  `npm run build`) and commit before moving on. Wait for the user to say "next".
+
+## Stack (decided)
+- All TypeScript: Next.js (App Router, `src/`), Tailwind, Vitest, Zod.
+- chess.js v1 (rules; `move()` throws on illegal moves) + react-chessboard v5
+  (uses a single `options` prop).
+- Stockfish runs in the browser in a Web Worker (lite-single WASM build).
+- LLM: Claude via the Anthropic API, called only from server-side API routes
+  (keeps the key secret). Core principle: code and Stockfish compute chess truth;
+  the LLM only explains it.
+
+## Layout
+`src/app` (pages, later API routes) → `src/components` (dumb UI) +
+`src/hooks` (state logic) → `src/lib` (pure logic, no React, unit-tested).
+
+## Roadmap
+- [x] Phase 0: setup
+- [x] Phase 1: playable board (useChessGame hook with snapshot pattern,
+      getGameStatus + tests). Limitation: auto-queen promotion.
+- [ ] Phase 2: Stockfish Web Worker, ELO opponent 600–2400, eval bar, arrows
+- [ ] Phase 3: move classifier (centipawn loss) + hanging-piece heuristics, tests
+- [ ] Phase 4: AI coach: engine-grounded prompts, SSE streaming, AbortController
+- [ ] Phase 5: what-if chat with session memory, Rewind & Retry, habit tracker
+- [ ] Phase 6: Chess.com/Lichess/PGN importer, turning points, post-game report
+- [ ] Phase 7: Zod validation, 429 handling, TTFT/token metrics, tests, README,
+      architecture diagram, deploy
+
+Keep this roadmap updated as phases complete.
