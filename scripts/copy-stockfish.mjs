@@ -8,6 +8,9 @@
  * ~1.8MB of binary); instead this script runs automatically after every
  * `npm install` (the "postinstall" script in package.json), including on the
  * deploy server. The version is pinned by package.json like any dependency.
+ * It ALSO runs before every build ("prebuild" in package.json): hosts like
+ * Vercel may restore node_modules from a cache and skip the install step,
+ * and a deploy without these files would have no chess engine.
  *
  * We copy the "lite, single-threaded" build: small, fast to load, and it runs
  * on any static host without special security headers (the multi-threaded
