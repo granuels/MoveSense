@@ -71,5 +71,8 @@ export const highlight = {
   check: { backgroundImage: "radial-gradient(circle, rgba(230, 40, 40, 0.95) 0%, rgba(230, 40, 40, 0.5) 45%, transparent 72%)" },
 } satisfies Record<string, CSSProperties>;
 
+// Colour of the engine's best-move arrow.
+export const bestMoveArrowColor = "rgba(56, 152, 236, 0.8)";
+
 // The default scales a dragged piece to 120%; 110% feels less jumpy.
 export const draggingPieceStyle: CSSProperties = { transform: "scale(1.1)" };

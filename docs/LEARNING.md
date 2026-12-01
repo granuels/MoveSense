@@ -145,6 +145,72 @@ Pawns always promote to a queen. A piece-picker comes in the polish phase.
 
 ---
 
+## Phase 2 — Stockfish: a real opponent, eval bar, best-move arrow
+
+### What Stockfish is, and how we use it
+Stockfish is a free, open-source chess **engine**: a program that looks at a
+position, searches millions of possible continuations, and reports the best
+move and a score. It's far stronger than any human. It is NOT a library we
+`import` into our code: it's a separate program (C++ compiled to
+**WebAssembly** so browsers can run it) that we start in a **Web Worker** and
+talk to by sending text commands, like chatting with it.
+
+How it gets into the app:
+1. `npm install` downloads the `stockfish` package (pinned in package.json).
+2. The `postinstall` script (`scripts/copy-stockfish.mjs`) copies two files,
+   `stockfish-19-lite-single.js` + `.wasm` (~1.9 MB), into `public/stockfish/`.
+3. The browser loads them from `/stockfish/…` when the page starts a worker.
+They're not committed to git; every install (including the deploy server)
+recreates them.
+
+### Files and their jobs
+| File | Job | Analogy |
+|---|---|---|
+| `lib/engine/uci.ts` | Reads Stockfish's text replies; converts scores to a bar % and "+0.22" | The interpreter |
+| `lib/engine/strength.ts` | Maps a rating (600–2400) to engine settings; picks "human" mistakes below 1320 | The handicap rules |
+| `lib/engine/StockfishEngine.ts` | Starts the worker, queues searches, cancels stale ones | The engine's remote control |
+| `hooks/useEngine.ts` | Gives a component its own engine while it's on screen | The power switch |
+| `hooks/useBotOpponent.ts` | On the bot's turn: ask its engine, play the move | The opponent across the table |
+| `hooks/useAnalysis.ts` | A second, full-strength engine for the eval bar + arrow | The TV commentator |
+| `components/EvalBar.tsx` | Vertical who's-winning bar | The scoreboard |
+| `components/GameSettings.tsx` | Strength slider, play as White/Black, hint toggles | The settings dial |
+| `scripts/copy-stockfish.mjs` | Copies the engine files into `/public` on install | The delivery driver |
+
+### What happens after you play e4 (vs the bot)
+1. Your move goes through `makeMove` exactly as before (chess.js checks it).
+2. The new fen means it's now the bot's turn, so `useBotOpponent`'s effect runs:
+   it sends `setoption …` (strength), `position fen …`, `go movetime 700`.
+3. Stockfish thinks in its worker (the page stays smooth) and replies
+   `bestmove g7g6`. Below 1320 it instead replies with its top 6 moves and
+   scores, and `pickMove` chooses one, sometimes a worse one on purpose.
+4. After a short minimum "thinking" pause, the hook calls `makeMove("g7","g6")`.
+5. Meanwhile `useAnalysis` analyses every new position with its own engine.
+   Each `info depth …` line updates the eval bar, so it glides as the engine
+   looks deeper; `pv[0]` (the first move of its main line) is the arrow.
+
+### Key decisions
+- **Stockfish in the browser, not on a server.** Free to run, no server load,
+  works offline, and instant. The "lite single-threaded" build is small and
+  needs no special security headers (the multi-threaded one does).
+- **A Web Worker.** Searching blocks whatever thread it runs on; in a worker
+  it can't freeze the board.
+- **Two engines.** The opponent's engine is deliberately weakened; the eval
+  bar needs full strength, and can then update while the bot thinks.
+- **Two strength modes.** Stockfish's calibrated limiter only goes down to
+  1320, so below that we pick among its top moves with a "temperature":
+  realistic beginner mistakes instead of random moves. Below-1320 ratings
+  are our approximation, not calibrated.
+- **Cancel stale work.** Every search is tied to one position. If you undo or
+  start a new game mid-search, the cleanup marks it cancelled, so a late
+  answer about an old position is thrown away instead of played.
+- **Undo goes back to your turn** (your move + the bot's reply).
+- **License.** Stockfish is GPLv3. Shipping it to browsers counts as
+  distributing it, so this project's source must stay public under a
+  GPL-compatible license; its license text is shipped as
+  `public/stockfish/COPYING.txt`.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -163,3 +229,15 @@ Pawns always promote to a queen. A piece-picker comes in the polish phase.
   sharp at any size. All the piece artwork is SVG.
 - **CSS variable** — a named value (`--board`) that many styles can share, so
   changing it in one place resizes everything that uses it.
+- **Engine** — a program that plays/analyses chess (Stockfish).
+- **UCI** — the text protocol engines speak (`position …`, `go …`, `bestmove …`).
+- **Centipawn (cp)** — 1/100 of a pawn; "+150" = White is 1.5 pawns better.
+- **Depth** — how many moves ahead the engine has searched.
+- **PV (principal variation)** — the line of moves the engine expects.
+- **MultiPV** — asking the engine for its top N moves instead of just one.
+- **WebAssembly (WASM)** — a fast binary format that lets browsers run code
+  written in languages like C++.
+- **Web Worker** — a background thread in the browser; heavy work there
+  doesn't freeze the page.
+- **Elo** — a rating number for playing strength (beginner ~600–1000,
+  club player ~1500, master ~2200+).

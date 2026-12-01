@@ -17,7 +17,7 @@
  */
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 type Props = {
   statusText: string;
@@ -25,6 +25,8 @@ type Props = {
   history: string[];
   onUndo: () => void;
   onReset: () => void;
+  canUndo: boolean;
+  children?: ReactNode; // extra section under the status (the game settings)
   className?: string;
 };
 
@@ -32,7 +34,7 @@ const Dot = ({ color }: { color: "w" | "b" }) => (
   <span className={`size-2.5 shrink-0 rounded-full ring-1 ring-zinc-400 ${color === "w" ? "bg-white" : "bg-zinc-900"}`} />
 );
 
-export function GamePanel({ statusText, turn, history, onUndo, onReset, className = "" }: Props) {
+export function GamePanel({ statusText, turn, history, onUndo, onReset, canUndo, children, className = "" }: Props) {
   // Group the flat list ["e4","e5","Nf3","Nc6"] into numbered pairs:
   // 1. e4 e5   2. Nf3 Nc6 — the way chess players read a game.
   const rows: { num: number; white: string; black?: string }[] = [];
@@ -66,6 +68,8 @@ export function GamePanel({ statusText, turn, history, onUndo, onReset, classNam
           </div>
         </div>
 
+        {children}
+
         {/* Moves: header row + scrolling list */}
         <div className="grid grid-cols-[3rem_1fr_1fr] border-b border-zinc-200 px-3 py-2 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:border-zinc-800">
           <span className="pl-2">#</span>
@@ -95,7 +99,8 @@ export function GamePanel({ statusText, turn, history, onUndo, onReset, classNam
         <div className="grid grid-cols-2 gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
           <button
             onClick={onUndo}
-            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium transition hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            disabled={!canUndo}
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:border-zinc-700 dark:hover:bg-zinc-800"
           >
             Undo
           </button>

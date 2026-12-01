@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Stockfish engine files, copied from node_modules on npm install
+/public/stockfish/

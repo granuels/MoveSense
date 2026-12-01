@@ -21,9 +21,11 @@ type Props = {
   captured: PieceSymbol[]; // OPPONENT pieces this player has taken, sorted
   advantage: number; // White's point of view
   active: boolean; // is it this player's turn?
+  detail?: string; // small grey text after the name, e.g. the bot's rating
+  thinking?: boolean; // show a "thinking…" indicator
 };
 
-export function PlayerBar({ name, color, captured, advantage, active }: Props) {
+export function PlayerBar({ name, color, captured, advantage, active, detail, thinking }: Props) {
   const lead = color === "w" ? advantage : -advantage;
   const victimColor = color === "w" ? "b" : "w"; // captured pieces are the opponent's colour
 
@@ -43,7 +45,10 @@ export function PlayerBar({ name, color, captured, advantage, active }: Props) {
           active ? "ring-2 ring-amber-400" : "ring-1 ring-zinc-500/40"
         }`}
       />
-      <span className="font-semibold">{name}</span>
+      <span className="font-semibold">
+        {name}
+        {detail && <span className="ml-1.5 text-sm font-normal text-zinc-500">{detail}</span>}
+      </span>
 
       <div className="flex items-center gap-1.5">
         {groups.map((g, i) => (
@@ -62,6 +67,8 @@ export function PlayerBar({ name, color, captured, advantage, active }: Props) {
         ))}
         {lead > 0 && <span className="ml-1 text-sm font-medium text-zinc-500">+{lead}</span>}
       </div>
+
+      {thinking && <span className="ml-auto animate-pulse text-sm text-zinc-500">thinking…</span>}
     </div>
   );
 }

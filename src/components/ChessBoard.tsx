@@ -13,6 +13,9 @@
  *   squares, rings on squares where it would capture.
  * - Click-to-move: with a piece selected, click a dot to move there.
  * - Highlights: the last move's two squares, and a red glow on a king in check.
+ * - movableColor: only that side's pieces can be picked up (null = nobody,
+ *   e.g. while the computer is thinking).
+ * - arrows: e.g. the engine's suggested move.
  *
  * WHERE THE SELECTION LIVES
  * "Which piece is selected" is pure screen state (the game doesn't care), so
@@ -36,17 +39,30 @@ type Props = {
   getTargets: (square: string) => MoveTarget[];
   lastMove: { from: string; to: string } | null;
   checkSquare: string | null;
+  movableColor: "w" | "b" | null; // whose pieces the user may move right now
+  arrows?: { from: string; to: string }[];
   orientation?: "white" | "black";
 };
 
-export function ChessBoard({ fen, onMove, getTargets, lastMove, checkSquare, orientation = "white" }: Props) {
+export function ChessBoard({
+  fen,
+  onMove,
+  getTargets,
+  lastMove,
+  checkSquare,
+  movableColor,
+  arrows = [],
+  orientation = "white",
+}: Props) {
   const [selection, setSelection] = useState<{ square: string; fen: string } | null>(null);
   const selected = selection?.fen === fen ? selection.square : null;
   const targets = selected ? getTargets(selected) : [];
 
-  // Select a square only if it holds a piece that can actually move.
+  // Select a square only if the user may move right now and the square holds
+  // a piece that can actually move. (getTargets only ever lists moves for the
+  // side to move, so this also rules out picking up the opponent's pieces.)
   const select = (square: string) =>
-    setSelection(getTargets(square).length > 0 ? { square, fen } : null);
+    setSelection(movableColor && getTargets(square).length > 0 ? { square, fen } : null);
 
   function handleSquareClick(square: string) {
     if (selected && targets.some((t) => t.to === square)) {
@@ -91,6 +107,9 @@ export function ChessBoard({ fen, onMove, getTargets, lastMove, checkSquare, ori
           dropSquareStyle: theme.dropSquareStyle,
           draggingPieceStyle: theme.draggingPieceStyle,
           squareStyles,
+          arrows: arrows.map((a) => ({ startSquare: a.from, endSquare: a.to, color: theme.bestMoveArrowColor })),
+          // Only the user's own pieces, and only on their turn, can be dragged.
+          canDragPiece: ({ piece }) => movableColor !== null && piece.pieceType[0] === movableColor,
           // Fires for clicks on empty squares AND on pieces.
           onSquareClick: ({ square }) => handleSquareClick(square),
           // Show the dots while a piece is being dragged, too.

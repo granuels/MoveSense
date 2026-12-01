@@ -71,11 +71,12 @@ export function useChessGame() {
    * an illegal drag is normal user behaviour, not a crash.
    */
   const makeMove = useCallback(
-    (from: string, to: string): Move | null => {
+    (from: string, to: string, promotion: string = "q"): Move | null => {
       try {
-        // promotion: "q" — for now pawns reaching the last rank always become a
-        // queen (a piece-picker is a later polish item). Ignored for normal moves.
-        const move = chess.move({ from, to, promotion: "q" });
+        // promotion: which piece a pawn becomes on the last rank. Humans always
+        // get a queen for now (a piece-picker is a later polish item); the
+        // engine passes its own choice (e.g. "n"). Ignored for normal moves.
+        const move = chess.move({ from, to, promotion });
         refresh();
         return move;
       } catch {
@@ -103,10 +104,14 @@ export function useChessGame() {
     [chess],
   );
 
-  const undo = useCallback(() => {
-    chess.undo();
-    refresh();
-  }, [chess, refresh]);
+  /** Take back `plies` half-moves (2 = your move AND the bot's reply). */
+  const undo = useCallback(
+    (plies: number = 1) => {
+      for (let i = 0; i < plies; i++) chess.undo();
+      refresh();
+    },
+    [chess, refresh],
+  );
 
   const reset = useCallback(() => {
     chess.reset();

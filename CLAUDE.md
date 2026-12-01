@@ -33,7 +33,12 @@ grounded in engine facts. Portfolio/resume project.
 - [x] Phase 0: setup
 - [x] Phase 1: playable board (useChessGame hook with snapshot pattern,
       getGameStatus + tests). Limitation: auto-queen promotion.
-- [ ] Phase 2: Stockfish Web Worker, ELO opponent 600–2400, eval bar, arrows
+- [x] Phase 1.5: Staunty pieces, legal-move dots, click-to-move, captured
+      pieces + material (material.ts), centred layout
+- [x] Phase 2: Stockfish 19 lite (WASM) in Web Workers (one opponent, one
+      analysis), ELO 600–2400 (UCI_Elo ≥1320, MultiPV temperature pick below),
+      eval bar, best-move arrow, play as Black, undo to your turn.
+      Engine files copied to public/stockfish by postinstall (gitignored).
 - [ ] Phase 3: move classifier (centipawn loss) + hanging-piece heuristics, tests
 - [ ] Phase 4: AI coach: engine-grounded prompts, SSE streaming, AbortController
 - [ ] Phase 5: what-if chat with session memory, Rewind & Retry, habit tracker
