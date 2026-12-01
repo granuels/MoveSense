@@ -618,10 +618,10 @@ button (hidden from 768px up). Both report changes to the same
   note afterwards; the dropdown is there when you want a hint.
 - **Why the arrow only while open?** An arrow on the board IS the answer;
   hiding the list but keeping the arrow would defeat the point.
-- **Make the dropdown obvious.** A tiny ▾ next to a title doesn't look
-  clickable, so the closed card shows a full-width dashed button, "Show my
-  best moves ▾", and the open card has a round ▲ button in its heading to
-  hide it. `Card` gained an optional `action` slot for that button.
+- **Make the dropdown obvious, without extra lines.** The whole heading is
+  the toggle, and a filled purple circle with ▼ (▲ when open) at its right
+  end says "this opens". `Card` gained `action` (the sign) and
+  `onHeadingClick` (turns the heading row into one big button).
 
 ---
 

@@ -12,8 +12,8 @@
  * it is a crutch; you learn more by choosing a move yourself and reading
  * the coach's note afterwards. So the options (and their arrow on the
  * board) only show when you open the panel, like peeking at a hint.
- * Closed, the card shows one clear button, "Show my best moves ▾";
- * open, a small round ▲ button in the heading hides it again.
+ * The whole heading is the toggle; a round purple ▼ (▲ when open) at its
+ * right end shows it's a dropdown.
  *
  * INTERACTION (while open)
  * - Hover (or focus) an option → its arrow is drawn on the board.
@@ -44,31 +44,19 @@ export function BestMoves({ state, candidates, highlighted, open, onToggle, onHo
   return (
     <Card
       title="Your Best Moves"
+      onHeadingClick={onToggle}
+      expanded={open}
       action={
-        open && (
-          <button
-            onClick={onToggle}
-            aria-expanded
-            aria-label="Hide best moves"
-            title="Hide"
-            className="grid size-6 shrink-0 place-items-center rounded-full border border-gilt/60 bg-card text-[10px] text-accent transition hover:bg-wash"
-          >
-            ▲
-          </button>
-        )
+        // The dropdown sign: a filled purple circle, ▼ closed / ▲ open.
+        <span
+          aria-hidden
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-[10px] text-white shadow-sm transition group-hover:brightness-110"
+        >
+          {open ? "▲" : "▼"}
+        </span>
       }
     >
-      <div className="px-4 pt-1 pb-3">
-        {/* Closed: one obvious button. Open: the options below. */}
-        {!open && (
-          <button
-            onClick={onToggle}
-            aria-expanded={false}
-            className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-gilt/60 bg-wash/60 px-3 py-1.5 text-sm font-semibold text-accent transition hover:border-accent/60 hover:bg-wash"
-          >
-            Show my best moves <span aria-hidden>▾</span>
-          </button>
-        )}
+      <div className={open ? "px-4 pt-1 pb-3" : "pb-3"}>
         {open && state === "off" && (
           <p className="px-1 text-sm text-muted">
             Guided play is off.{" "}

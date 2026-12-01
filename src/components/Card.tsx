@@ -7,28 +7,41 @@
  * keeps every section consistent.
  *
  * `action` (optional): a small control shown at the right end of the
- * heading, e.g. the ▲ "hide" button on "Your best moves".
+ * heading, e.g. the round ▼/▲ sign on "Your best moves".
+ * `onHeadingClick` (optional): makes the whole heading a button, so a
+ * dropdown card opens/closes wherever you click on its title row.
  */
 import type { ReactNode } from "react";
 
 type Props = {
   title?: string;
   action?: ReactNode;
+  onHeadingClick?: () => void; // makes the whole heading a button (dropdowns)
+  expanded?: boolean; // for screen readers, with onHeadingClick
   children: ReactNode;
   className?: string;
 };
 
-export function Card({ title, action, children, className = "" }: Props) {
+export function Card({ title, action, onHeadingClick, expanded, children, className = "" }: Props) {
+  const heading = (
+    <>
+      <span className="h-px flex-1 bg-gilt/40" />
+      <h2 className="font-display text-[13px] font-bold tracking-[0.2em] whitespace-nowrap text-ink uppercase">{title}</h2>
+      <span className="h-px flex-1 bg-gilt/40" />
+      {action}
+    </>
+  );
   return (
     <section className={`card flex flex-col ${className}`}>
-      {title && (
-        <div className="flex items-center gap-3 px-5 pt-4 pb-1">
-          <span className="h-px flex-1 bg-gilt/40" />
-          <h2 className="font-display text-[13px] font-bold tracking-[0.2em] whitespace-nowrap text-ink uppercase">{title}</h2>
-          <span className="h-px flex-1 bg-gilt/40" />
-          {action}
-        </div>
-      )}
+      {title &&
+        (onHeadingClick ? (
+          // Clickable heading (dropdown cards): the whole row is the button.
+          <button onClick={onHeadingClick} aria-expanded={expanded} className="group flex items-center gap-3 px-5 pt-4 pb-1 text-left">
+            {heading}
+          </button>
+        ) : (
+          <div className="flex items-center gap-3 px-5 pt-4 pb-1">{heading}</div>
+        ))}
       {children}
     </section>
   );
