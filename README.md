@@ -161,6 +161,8 @@ No accounts, cookies or tracking. With the AI coach on, game facts (moves, grade
 
 ## Credits & licenses
 
+MoveSense's own code is released under the [MIT License](LICENSE). The third-party parts below keep their own licences.
+
 - [Stockfish](https://github.com/official-stockfish/Stockfish) via [stockfish.js](https://github.com/nmrugg/stockfish.js): **GPL v3**. It runs as a separate engine in a Web Worker and is served with its license (`/stockfish/COPYING.txt`).
 - [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause) and [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT).
 - Fantasy piece set by Maurizio Monge, via Lichess (MIT; notice in `public/pieces/fantasy/LICENSE.md`).
