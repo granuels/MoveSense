@@ -713,6 +713,89 @@ A second page, **/review** (the "Import & Review" tab next to "Play"):
 
 ---
 
+## Phase 7 — Ready to ship
+
+### What changed (nothing new to click; everything sturdier)
+1. **Protection against abuse and big bills**: every API route now goes
+   through `guard()`: per-visitor rate limits, a daily cap on all AI calls,
+   a 32 KB size limit, and a JSON check. Over the limit you get a friendly
+   "Try again in 10 minutes" (HTTP 429 + Retry-After).
+2. **Reliability**:
+   - Claude calls have a 30 s timeout and 2 automatic retries.
+   - `max_tokens` was raised so Haiku's brief thinking can't cut a note off.
+   - If Stockfish can't start, a red banner says so instead of the app
+     hanging on "thinking…".
+   - New styled error and 404 pages.
+3. **Metrics**: one JSON log line per Claude call: time to first word,
+   total time, tokens, cost in dollars.
+4. **Security headers** on every response, and no "X-Powered-By".
+5. **Licences and privacy**:
+   - A new /about page credits Stockfish (GPL v3, with source links and the
+     licence file), the pieces and the libraries.
+   - It also says plainly what data goes where.
+   - The unused Staunty pieces were removed: their licence forbids
+     commercial use.
+6. **Housekeeping**:
+   - A real README (features, architecture diagram, setup, measured costs,
+     deploy notes), plus `.env.example` and an app icon.
+   - The template files were removed.
+   - `npm audit fix` cleared a dev-only vulnerability; the app itself had
+     none.
+
+### Files
+| File | Job |
+|---|---|
+| `lib/server/rateLimit.ts` | Sliding-window limiter + visitor IP (tested) |
+| `lib/server/guard.server.ts` | Limits, daily budget, body size, JSON, friendly 429s |
+| `lib/coach/cost.ts` | Dollars per call from token counts (tested) |
+| `lib/engine/engineHealth.ts` | Tiny store: "did the engine fail?" |
+| `components/EngineStatus.tsx` | The red banner when it did |
+| `components/AboutLink.tsx` | "About & credits" link on every page |
+| `app/about/page.tsx` | What it is, your data, credits & licences |
+| `app/error.tsx`, `app/not-found.tsx` | Friendly crash and 404 pages |
+| `app/icon.svg` | The browser-tab icon (♞ badge) |
+| `next.config.ts` | Security headers |
+| `README.md`, `.env.example` | For anyone who opens the project |
+| changed: `stream.server.ts` | Timeout, retries, max_tokens, log line, cost |
+| changed: all four API routes | Go through `guard()` first |
+| changed: `StockfishEngine.ts` | Reports load errors and a 20 s start timeout |
+
+### How it was checked
+- 125 unit tests, lint, types and a production build all pass.
+- The production server was run locally (`npm start`) and checked:
+  - **headers**: all present;
+  - **bad input**: non-JSON (400), wrong shape (400), 40 KB body (413);
+  - **rate limits**: the 16th import look-up returns 429 with Retry-After,
+    and another IP is unaffected;
+  - **engine failure**: with the engine file removed, the banner appears;
+  - **a real game**: three moves with coach notes, a chat question, and a
+    full review of a real Lichess game;
+  - **screens**: 1280×800 and 1920×1080 fit without scrolling, and phones
+    never scroll sideways.
+- Measured: first word in 0.35–0.8 s (up to ~3 s when the model thinks
+  longer); $0.0001–0.0004 per note; about $0.0002 per report.
+
+### Key decisions
+- **Limit by visitor AND cap the total.** Per-IP limits stop one person
+  hammering the site; the daily total caps the worst-case bill however
+  many people come. (Plus: set a spend limit in the Anthropic Console.)
+- **In-memory limits, honestly labelled.** Exact on one server, looser on
+  serverless platforms with many instances. A shared store (Redis) is the
+  upgrade path, and the `check()` interface wouldn't change.
+- **Log lines, not a dashboard.** One JSON line per call is enough to
+  answer "how fast, how much?" and works in any hosting dashboard.
+- **No strict Content-Security-Policy yet.** Stockfish's WebAssembly worker
+  and Next.js's inline scripts need a carefully built nonce policy; that's
+  documented as a follow-up instead of shipping something that breaks the
+  engine.
+- **Licences are part of shipping.** Sending Stockfish to every browser
+  means honouring the GPL: credit, licence text, a link to the source.
+- **Not deployed yet, on purpose.** Everything is ready (README → Deploying),
+  but publishing waits until the project is on your personal GitHub
+  account.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -792,3 +875,14 @@ A second page, **/review** (the "Import & Review" tab next to "Play"):
   that gave away many winning chances.
 - **Accuracy** — 0–100, how close a player's moves were to the best ones
   on average (not the share of best moves).
+- **Rate limit** — a cap on how many requests one visitor can make in a
+  time window; over it, the server answers 429 "Too Many Requests".
+- **Retry-After** — a response header saying how many seconds to wait
+  before trying again.
+- **Security headers** — instructions in every response that tell the
+  browser to be stricter (e.g. "never show this site inside another site").
+- **GPL v3** — the "copyleft" licence of Stockfish: anyone you give it to
+  must also get the licence and access to its source code.
+- **Production build** — the optimised version of the site (`npm run
+  build` + `npm start`), as a host would run it; the dev server is slower
+  and more forgiving.

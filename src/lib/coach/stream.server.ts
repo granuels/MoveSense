@@ -12,13 +12,29 @@
  * MODEL: Claude Haiku 5.5 by default (fast and cheap; the facts do the hard
  * part). Override with COACH_MODEL in .env.local. Effort "low": short,
  * fact-based answers don't need deep thinking.
+ *
+ * RELIABILITY
+ *   - The SDK retries busy/overloaded answers (429, 5xx) twice by itself,
+ *     waiting as the API asks; after that we show a friendly message.
+ *   - A 30-second timeout per attempt, so a stuck request can't hang forever.
+ *   - max_tokens 4000: Haiku 5.5 always thinks a little before answering,
+ *     and thinking counts towards the cap; a low cap could cut a note off.
+ *     (Effort "low" keeps the real usage at a few hundred tokens.)
+ *
+ * METRICS: after every call, one JSON line in the server log:
+ *   {"event":"claude_call","route":"coach","ttftMs":512,"totalMs":1890,
+ *    "inputTokens":905,"outputTokens":240,"costUsd":0.00021,...}
+ * TTFT ("time to first token") is how long the user stared at "thinking…";
+ * cost comes from cost.ts. The same numbers go to the browser in "done".
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { callCostUsd } from "./cost";
 import { sseEvent } from "./sse";
 
 const MODEL = process.env.COACH_MODEL ?? "claude-haiku-5-5";
 
 type Options = {
+  route: string; // for the log line: "coach", "chat", "report"
   system: string;
   messages: Anthropic.MessageParam[];
   signal: AbortSignal; // the browser's request.signal
@@ -30,13 +46,14 @@ export function missingKeyResponse(): Response | null {
   return Response.json({ error: "The coach isn't set up: ANTHROPIC_API_KEY is missing on the server." }, { status: 500 });
 }
 
-export function streamClaude({ system, messages, signal }: Options): Response {
-  const client = new Anthropic(); // reads ANTHROPIC_API_KEY from the environment
+export function streamClaude({ route, system, messages, signal }: Options): Response {
+  // Reads ANTHROPIC_API_KEY from the environment. timeout is in milliseconds.
+  const client = new Anthropic({ timeout: 30_000, maxRetries: 2 });
   const started = Date.now();
   const stream = client.messages.stream(
     {
       model: MODEL,
-      max_tokens: 1500, // room for brief thinking + a few sentences
+      max_tokens: 4000, // room for brief thinking + a few sentences (see header)
       output_config: { effort: "low" },
       system,
       messages,
@@ -60,16 +77,24 @@ export function streamClaude({ system, messages, signal }: Options): Response {
         if (message.stop_reason === "refusal") {
           send("error", { message: "The coach couldn't answer that one." });
         } else {
-          send("done", {
+          const stats = {
             model: message.model,
             firstTextMs,
             totalMs: Date.now() - started,
             inputTokens: message.usage.input_tokens,
             outputTokens: message.usage.output_tokens,
-          });
+            costUsd: callCostUsd(MODEL, message.usage.input_tokens, message.usage.output_tokens),
+          };
+          log({ route, ok: true, stopReason: message.stop_reason, ...stats });
+          send("done", stats);
         }
       } catch (error) {
-        if (!signal.aborted) send("error", { message: friendlyError(error) });
+        if (signal.aborted) {
+          log({ route, ok: false, cancelled: true, totalMs: Date.now() - started });
+        } else {
+          log({ route, ok: false, error: error instanceof Anthropic.APIError ? error.status : "network", totalMs: Date.now() - started });
+          send("error", { message: friendlyError(error) });
+        }
       } finally {
         try {
           controller.close();
@@ -92,10 +117,16 @@ export function streamClaude({ system, messages, signal }: Options): Response {
   });
 }
 
+/** One JSON line per call: easy to read in a terminal and to search in a hosting dashboard. */
+function log(fields: Record<string, unknown>) {
+  console.log(JSON.stringify({ event: "claude_call", ...fields }));
+}
+
 /** Turn SDK errors into short messages that are safe to show (no key, no internals). */
 function friendlyError(error: unknown): string {
   if (error instanceof Anthropic.AuthenticationError) return "The coach's API key was rejected. Check ANTHROPIC_API_KEY.";
-  if (error instanceof Anthropic.RateLimitError) return "The coach is busy right now. Try again in a moment.";
+  if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.OverloadedError) return "The coach is busy right now. Try again in a moment.";
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return "The coach took too long to answer. Try again.";
   if (error instanceof Anthropic.APIError) return `The coach is unavailable (error ${error.status ?? "?"}).`;
   return "The coach is unavailable right now.";
 }

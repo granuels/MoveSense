@@ -11,11 +11,13 @@
  *     (parsing lives in lib/import/sources.ts),
  *   - the username is checked before it's put into a URL,
  *   - friendly errors ("no such player") instead of raw HTTP codes,
- *   - one place to add caching or rate limiting later.
+ *   - a per-visitor rate limit (guard.server.ts), so nobody can use us to
+ *     flood Lichess or Chess.com.
  * No API key is needed: both are free public APIs. We identify ourselves
  * with a plain User-Agent, as both sites ask API users to do.
  */
 import type { NextRequest } from "next/server";
+import { guard } from "@/lib/server/guard.server";
 import { ChessComArchives, parseChessComGames, parseLichessGames, UsernameSchema, type Source } from "@/lib/import/sources";
 
 const HEADERS = { "User-Agent": "MoveSense/0.1 (chess coach)" };
@@ -32,6 +34,8 @@ class ImportError extends Error {
 }
 
 export async function GET(request: NextRequest) {
+  const { response } = await guard(request, "import");
+  if (response) return response;
   const params = request.nextUrl.searchParams;
   const source = params.get("source");
   if (source !== "lichess" && source !== "chesscom") return Response.json({ error: "Unknown site." }, { status: 400 });

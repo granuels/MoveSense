@@ -15,7 +15,7 @@
 import type { CoachFacts } from "./facts";
 import { createSseParser } from "./sse";
 
-export type CoachStats = { model: string; firstTextMs: number | null; totalMs: number; inputTokens: number; outputTokens: number };
+export type CoachStats = { model: string; firstTextMs: number | null; totalMs: number; inputTokens: number; outputTokens: number; costUsd: number | null };
 
 type StreamOptions = { signal: AbortSignal; onText: (fullText: string) => void };
 

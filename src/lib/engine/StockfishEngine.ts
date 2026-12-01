@@ -21,6 +21,7 @@
  * running app instead. The tricky text logic it relies on lives in uci.ts,
  * which IS tested.
  */
+import { reportEngineFailure } from "./engineHealth";
 import { parseBestMove, parseInfo, type InfoLine } from "./uci";
 
 // Served from /public (copied there by scripts/copy-stockfish.mjs).
@@ -41,6 +42,9 @@ export type SearchResult = {
 
 type Listener = (line: string) => void;
 
+/** The engine answers "uciok" in well under a second; 20 s means it isn't coming. */
+const START_TIMEOUT_MS = 20_000;
+
 export class StockfishEngine {
   private worker: Worker;
   private listeners = new Set<Listener>();
@@ -54,7 +58,15 @@ export class StockfishEngine {
       const line = String(e.data);
       for (const listener of [...this.listeners]) listener(line);
     };
-    this.queue = this.handshake();
+    // If the worker or its .wasm file can't load, say so instead of hanging
+    // (engineHealth.ts → a banner on the page).
+    this.worker.onerror = () => {
+      if (!this.disposed) reportEngineFailure("The chess engine couldn't load in this browser.");
+    };
+    const slow = setTimeout(() => {
+      if (!this.disposed) reportEngineFailure("The chess engine didn't start. Try reloading the page.");
+    }, START_TIMEOUT_MS);
+    this.queue = this.handshake().finally(() => clearTimeout(slow));
   }
 
   /** Run one search. It starts after any earlier searches have finished. */

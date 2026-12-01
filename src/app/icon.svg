@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- MoveSense icon: the ♞ badge from the page (violet knight on paper, gold ring). -->
+  <circle cx="32" cy="32" r="30" fill="#fcfaf5" stroke="#b8892f" stroke-width="3"/>
+  <text x="32" y="45" text-anchor="middle" font-size="38" font-family="'Segoe UI Symbol','DejaVu Sans','Noto Sans Symbols2',serif" fill="#5a3fc8">♞</text>
+</svg>

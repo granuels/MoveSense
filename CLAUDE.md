@@ -65,7 +65,12 @@ grounded in engine facts. Portfolio/resume project.
       gameSummary.ts (Lichess accuracy formula, turning points, graph data);
       /api/report (report.ts) streamed via useReport; AdvantageGraph,
       ReviewSummary, ReviewCoach (chat gets turning points); BrandNav tabs.
-- [ ] Phase 7: Zod validation, 429 handling, TTFT/token metrics, tests, README,
-      architecture diagram, deploy
+- [x] Phase 7: ship-ready. guard.server.ts (per-IP rate limits, daily AI
+      budget MAX_AI_REQUESTS_PER_DAY, 32 KB bodies, friendly 429s), Claude
+      timeout/retries + JSON log line with TTFT/tokens/cost (cost.ts),
+      engine-failure banner, error/404/about pages, security headers, README
+      + .env.example, Staunty removed (non-commercial licence).
+- [ ] Deploy: waits until the repo is on the user's PERSONAL GitHub (no
+      GitHub actions until they say so; check repo-local git author first).
 
 Keep this roadmap updated as phases complete.

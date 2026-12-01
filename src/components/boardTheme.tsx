@@ -10,8 +10,9 @@
  * "Fantasy" by Maurizio Monge, as used by Lichess (MIT license, credit in
  * public/pieces/fantasy/LICENSE.md): medieval-styled pieces (brick towers,
  * crowned kings, bishops with staffs) that suit the lavender-court theme
- * while staying easy to read. (The earlier "staunty" set is still in
- * public/pieces; switching back is a change to PIECE_SET below.)
+ * while staying easy to read. (The earlier "staunty" set was removed before
+ * launch: its license, CC BY-NC-SA, forbids commercial use. Any other set
+ * can be dropped into public/pieces/<name>/ and chosen with PIECE_SET.)
  * The SVG files live in /public, which Next.js serves as plain static files,
  * so the browser downloads and caches each one once.
  *
