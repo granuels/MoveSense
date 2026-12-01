@@ -104,6 +104,47 @@ Pawns always promote to a queen. A piece-picker comes in the polish phase.
 
 ---
 
+## Phase 1.5 — Look & feel (chess.com-style board)
+
+### Files and their jobs
+| File | Job | Analogy |
+|---|---|---|
+| `components/boardTheme.tsx` | Square colours, piece artwork (Staunty), highlight styles | The paint and the piece set |
+| `public/pieces/staunty/` | The 12 piece SVGs + their license/credit | The box the pieces come in |
+| `lib/chess/material.ts` | Who captured what, and who's ahead in points | The captured-pieces tray |
+| `components/PlayerBar.tsx` | Name, captured pieces, "+N" lead above/below the board | The nameplate at each side of the table |
+| `components/ChessBoard.tsx` | Now also: selection, dots, click-to-move, highlights | The eyes & hands, now pointing too |
+
+### What happens when you click a piece, then a dot
+1. Click the knight on g1 → `react-chessboard` calls `onSquareClick("g1")`.
+2. `ChessBoard` asks `getTargets("g1")` → the hook asks chess.js
+   `moves({ square: "g1" })` → `[f3, h3]`. Non-empty, so g1 becomes **selected**.
+3. `ChessBoard` builds `squareStyles`: a tint on g1, a dot on f3 and h3
+   (a ring instead of a dot where the move would capture).
+4. Click f3 → it's in the target list → `onMove("g1","f3")` — the exact same
+   path a drag uses. The selection is cleared.
+5. The hook's new snapshot carries `lastMove` (tinted), `checkSquare` (red
+   glow) and `material` (feeds the player bars).
+
+### Key decisions
+- **The board still knows no rules.** It asks "where can this go?" through a
+  callback; chess.js answers. Same separation as Phase 1.
+- **Selection is screen state, so it lives in the component, not the hook.**
+  It's stored together with the fen it was made in, so any move, undo or reset
+  makes an old selection stop counting automatically — no cleanup code.
+- **Captures from history, lead from the board.** The list of captured pieces
+  comes from chess.js's move records; the "+N" counts material still on the
+  board, because promotion changes material without any capture.
+- **Panel height via `absolute inset-0`.** Absolutely positioned content
+  doesn't make its parent taller, so the panel always matches the board
+  column and long move lists scroll instead of stretching the page.
+- **One size variable (`--board`)**, the smallest of "fits the width" and
+  "fits the height", so the board is as big as the window allows.
+- **Piece license.** Staunty is CC BY-NC-SA 4.0: free with credit, for
+  non-commercial use. Fine for a portfolio; swap it if the app ever earns money.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -116,3 +157,9 @@ Pawns always promote to a queen. A piece-picker comes in the polish phase.
   and actions.
 - **Props** — inputs passed from a parent component to a child.
 - **State** — data that, when changed, makes React redraw the screen.
+- **Material** — the point value of the pieces on the board (pawn 1, knight 3,
+  bishop 3, rook 5, queen 9). "+2" means that side has 2 more points.
+- **SVG** — an image format made of shapes instead of pixels, so it stays
+  sharp at any size. All the piece artwork is SVG.
+- **CSS variable** — a named value (`--board`) that many styles can share, so
+  changing it in one place resizes everything that uses it.

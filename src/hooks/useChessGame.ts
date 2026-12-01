@@ -23,22 +23,37 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Chess, type Move } from "chess.js";
+import { Chess, type Move, type Square } from "chess.js";
 import { getGameStatus, type GameStatus } from "@/lib/chess/gameStatus";
+import { getMaterialSummary, type MaterialSummary } from "@/lib/chess/material";
+
+/** A square a piece can legally move to; `capture` = an enemy piece is taken there. */
+export type MoveTarget = { to: string; capture: boolean };
 
 export type GameSnapshot = {
   fen: string; // the position, as a FEN string
   status: GameStatus; // playing / checkmate / draw
   history: string[]; // ["e4", "e5", "Nf3", ...] in standard notation
   pgn: string; // the whole game in PGN format (used later for export/analysis)
+  lastMove: { from: string; to: string } | null; // tinted on the board
+  checkSquare: string | null; // the king's square if the side to move is in check
+  material: MaterialSummary; // captured pieces + who's ahead
 };
 
 function takeSnapshot(chess: Chess): GameSnapshot {
+  const last = chess.history({ verbose: true }).at(-1);
+  // If the side to move is in check, find their king (it gets a red glow).
+  const checkSquare = chess.inCheck()
+    ? (chess.board().flat().find((p) => p?.type === "k" && p.color === chess.turn())?.square ?? null)
+    : null;
   return {
     fen: chess.fen(),
     status: getGameStatus(chess),
     history: chess.history(),
     pgn: chess.pgn(),
+    lastMove: last ? { from: last.from, to: last.to } : null,
+    checkSquare,
+    material: getMaterialSummary(chess),
   };
 }
 
@@ -70,6 +85,24 @@ export function useChessGame() {
     [chess, refresh],
   );
 
+  /**
+   * Where can the piece on `square` legally go? (Powers the dots on the board.)
+   * Asks chess.js; returns [] for an empty square or the opponent's piece,
+   * because chess.js only lists moves for the side whose turn it is.
+   */
+  const getTargets = useCallback(
+    (square: string): MoveTarget[] => {
+      const moves = chess.moves({ square: square as Square, verbose: true });
+      // A promoting pawn has 4 moves to the SAME square (=Q, =R, =B, =N);
+      // the Map keeps one entry per destination so we draw one dot.
+      const byTarget = new Map(moves.map((m) => [m.to, { to: m.to, capture: Boolean(m.captured) }]));
+      return [...byTarget.values()];
+    },
+    // It reads the live chess.js object, so it always answers for the CURRENT
+    // position; the board asks again each time a piece is selected.
+    [chess],
+  );
+
   const undo = useCallback(() => {
     chess.undo();
     refresh();
@@ -80,5 +113,5 @@ export function useChessGame() {
     refresh();
   }, [chess, refresh]);
 
-  return { ...snapshot, makeMove, undo, reset };
+  return { ...snapshot, makeMove, getTargets, undo, reset };
 }
