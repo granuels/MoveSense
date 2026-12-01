@@ -4,9 +4,12 @@
  *
  *   useChessGame (the game: rules via chess.js)
  *   useBotOpponent (when it's the bot's turn: ask Stockfish, play its move)
- *   useAnalysis (a second, full-strength Stockfish: eval bar + best-move arrow)
+ *   useGameAnalysis (a second, full-strength Stockfish: evaluates every
+ *                    position → eval bar, best-move arrow, move grades)
+ *   reviewGame (pure: evaluations → a grade for every move)
  *        ↓ props                                         ↑ callbacks
- *   PlayerBar · EvalBar · ChessBoard · PlayerBar   +   GamePanel (GameSettings inside)
+ *   PlayerBar · EvalBar · ChessBoard · PlayerBar   +   GamePanel
+ *                                    (MoveReviewCard + GameSettings inside)
  *
  * The only decisions made here are "game glue":
  * - who may move: you, only on your turn (the board blocks the bot's pieces);
@@ -20,16 +23,18 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChessBoard } from "@/components/ChessBoard";
 import { EvalBar } from "@/components/EvalBar";
 import { GamePanel } from "@/components/GamePanel";
 import { GameSettings, type Settings } from "@/components/GameSettings";
+import { MoveReviewCard } from "@/components/MoveReviewCard";
 import { PlayerBar } from "@/components/PlayerBar";
-import { useAnalysis } from "@/hooks/useAnalysis";
 import { useBotOpponent } from "@/hooks/useBotOpponent";
 import { useChessGame } from "@/hooks/useChessGame";
+import { useGameAnalysis } from "@/hooks/useGameAnalysis";
 import { describeStatus, type GameStatus } from "@/lib/chess/gameStatus";
+import { reviewGame } from "@/lib/chess/review";
 import { uciToMove } from "@/lib/engine/uci";
 
 export default function Home() {
@@ -48,7 +53,12 @@ export default function Home() {
   const turn = playing ? sideToMove : null; // null = game over
 
   const { thinking } = useBotOpponent({ fen: game.fen, botToMove: turn === bot, elo: settings.elo, makeMove: game.makeMove });
-  const analysis = useAnalysis(game.fen, sideToMove, playing && (settings.showEval || settings.showBestMove));
+  // Always on (not only when the hints are shown): move grading needs it.
+  const analysis = useGameAnalysis(game.positions);
+  // One grade per move (null while still being analysed). useMemo: only
+  // recompute when the moves or the evaluations actually change.
+  const reviews = useMemo(() => reviewGame(game.moves, analysis.evaluations), [game.moves, analysis.evaluations]);
+  const yourLast = game.moves.findLastIndex((m) => m.color === you);
 
   function changeSettings(changes: Partial<Settings>) {
     setSettings((s) => ({ ...s, ...changes }));
@@ -127,10 +137,15 @@ export default function Home() {
             statusText={statusText(game.status, you)}
             turn={turn}
             history={game.history}
+            labels={reviews.map((r) => r?.label ?? null)}
             onUndo={undo}
             canUndo={yourMovesMade > 0}
             onReset={game.reset}
           >
+            <MoveReviewCard
+              move={yourLast === -1 ? null : { number: Math.floor(yourLast / 2) + 1, san: game.moves[yourLast].san, color: you }}
+              review={yourLast === -1 ? null : reviews[yourLast]}
+            />
             <GameSettings settings={settings} onChange={changeSettings} />
           </GamePanel>
         </div>

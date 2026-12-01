@@ -81,11 +81,20 @@ export function toWhitePov(score: Score, sideToMove: "w" | "b"): Score {
  */
 export function whiteBarPercent(whiteScore: Score): number {
   if (whiteScore.type === "mate") {
-    // "mate 0" (already mated) has no sign, so it can't say who won; the app
-    // never analyses finished games (the game status shows the result).
+    // "mate 0" (already mated) has no sign, so it can't say who won; when the
+    // game is over the bar shows the result instead (see EvalBar).
     return whiteScore.value > 0 ? 100 : whiteScore.value < 0 ? 0 : 50;
   }
-  const chances = 2 / (1 + Math.exp(-0.00368208 * whiteScore.value)) - 1; // −1 … +1
+  return cpToWinPercent(whiteScore.value);
+}
+
+/**
+ * Lichess's "winning chances" curve: centipawns → 0–100 (50 = equal).
+ * 0 → 50, +100 → ~59, +300 → ~75, +1000 → ~95. Shared by the eval bar and
+ * the move classifier (lib/chess/classify.ts).
+ */
+export function cpToWinPercent(cp: number): number {
+  const chances = 2 / (1 + Math.exp(-0.00368208 * cp)) - 1; // −1 … +1
   return 50 + 50 * chances;
 }
 

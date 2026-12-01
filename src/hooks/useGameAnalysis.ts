@@ -1,0 +1,61 @@
+/**
+ * useGameAnalysis.ts — connects the PositionAnalyzer to React.
+ * (Replaces Phase 2's useAnalysis, which only looked at the current position.)
+ *
+ * WHAT IT DOES
+ * Gives the analyzer the game's positions (newest first) every time a move
+ * is made or undone, and keeps the analyzer's results in React state so the
+ * screen updates as Stockfish reports. From those results it derives:
+ *   - evaluations: every analysed position (move grading uses these),
+ *   - score: for the eval bar, the newest position that has any evaluation
+ *     (right after a move the new position has none yet, and showing the
+ *     previous one beats the bar jumping back to "equal"),
+ *   - bestMove: Stockfish's top move in the CURRENT position (the arrow).
+ *
+ * WHY ITS OWN ENGINE (unchanged from Phase 2)
+ * The opponent's engine is weakened at low ratings; analysis must be full
+ * strength. Two workers also let both think at the same time.
+ */
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { PositionAnalyzer, type Evaluation } from "@/lib/engine/PositionAnalyzer";
+import { toWhitePov } from "@/lib/engine/uci";
+import { useEngine } from "./useEngine";
+
+/** `positions`: every position of the game, starting position first, current last. */
+export function useGameAnalysis(positions: string[]) {
+  const engineRef = useEngine();
+  const analyzerRef = useRef<PositionAnalyzer | null>(null);
+  const [evaluations, setEvaluations] = useState<ReadonlyMap<string, Evaluation>>(() => new Map());
+
+  // Create the analyzer once the engine exists (useEngine's effect runs first).
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const analyzer = new PositionAnalyzer(engine, setEvaluations);
+    analyzerRef.current = analyzer;
+    return () => {
+      analyzer.dispose();
+      analyzerRef.current = null;
+    };
+  }, [engineRef]);
+
+  // New move / undo / new game → new to-do list, newest position first.
+  useEffect(() => {
+    analyzerRef.current?.want([...positions].reverse());
+  }, [positions]);
+
+  const current = positions[positions.length - 1];
+  const latestFen = positions.findLast((fen) => evaluations.has(fen));
+  const latest = latestFen ? evaluations.get(latestFen) : undefined;
+
+  return {
+    evaluations,
+    score: latestFen && latest ? toWhitePov(latest.score, sideToMove(latestFen)) : null, // White's view
+    bestMove: evaluations.get(current)?.bestMove ?? null,
+  };
+}
+
+/** FEN field 2 says whose turn it is. */
+const sideToMove = (fen: string) => fen.split(" ")[1] as "w" | "b";

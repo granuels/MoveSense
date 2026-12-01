@@ -171,7 +171,7 @@ recreates them.
 | `lib/engine/StockfishEngine.ts` | Starts the worker, queues searches, cancels stale ones | The engine's remote control |
 | `hooks/useEngine.ts` | Gives a component its own engine while it's on screen | The power switch |
 | `hooks/useBotOpponent.ts` | On the bot's turn: ask its engine, play the move | The opponent across the table |
-| `hooks/useAnalysis.ts` | A second, full-strength engine for the eval bar + arrow | The TV commentator |
+| `hooks/useAnalysis.ts` | A second, full-strength engine for the eval bar + arrow (replaced by `useGameAnalysis` in Phase 3) | The TV commentator |
 | `components/EvalBar.tsx` | Vertical who's-winning bar | The scoreboard |
 | `components/GameSettings.tsx` | Strength slider, play as White/Black, hint toggles | The settings dial |
 | `scripts/copy-stockfish.mjs` | Copies the engine files into `/public` on install | The delivery driver |
@@ -209,6 +209,94 @@ recreates them.
   GPL-compatible license; its license text is shipped as
   `public/stockfish/COPYING.txt`.
 
+## Phase 3 — Grading every move (the "facts layer")
+
+### What it does
+After every move (yours and the bot's), the app grades it:
+**★ Best · ✓ Good · ?! Inaccuracy · ? Mistake · ?? Blunder**. The grade
+appears next to the move in the list, and a "Your last move" card shows
+what it cost, what Stockfish would have played, and any piece you left hanging.
+
+No AI is involved. This is plain arithmetic on Stockfish's scores plus one
+chess rule of thumb. It's the set of FACTS that the AI coach (Phase 4) will
+be handed to explain, so the coach never has to guess.
+
+### How a move is graded
+1. Stockfish scores the position **before** the move (say +0.3 for you).
+2. Stockfish scores the position **after** the move (say −6.5 for you).
+3. Both scores go through the eval bar's "winning chances" curve:
+   +0.3 → ~53%, −6.5 → ~8%.
+4. The **drop** in winning chances decides the grade (Lichess's thresholds):
+   ≥ 15 points blunder, ≥ 10 mistake, ≥ 5 inaccuracy, otherwise good.
+   If you played exactly Stockfish's top move, it's "best".
+
+Why winning chances instead of raw pawns? Losing 3 pawns of evaluation in an
+equal game is a disaster; losing 3 when you're already 9 up barely matters
+(you still win). The curve flattens out at the extremes, so the second case
+is only an inaccuracy. We still record the pawns lost (`cpLoss`), because
+"you lost 1.8 pawns" is easy for the coach to explain.
+
+### Hanging pieces
+A piece is "hanging" if an enemy piece attacks it and **either** nothing
+defends it, **or** the cheapest attacker is worth less than it (a pawn
+attacking a defended knight still wins material). chess.js's `attackers()`
+tells us who hits each square. It's a heuristic: it ignores pins and long
+capture sequences (Stockfish's score covers those).
+
+### What changed in the analysis engine
+Phase 2's analysis only looked at the current position and dropped it when
+the position changed. Grading needs a FINISHED evaluation of the position
+after your move, but that position only exists for the second or so the bot
+is thinking. So the analysis engine now works through a **to-do list**:
+every position of the game, newest first, each searched once
+(`go depth 16 movetime 1500`: stop at depth 16 or after 1.5 s), with results
+remembered by FEN. The eval bar shows the live, unfinished results; grading
+waits for finished ones, so a grade never flickers. Analysis now always runs
+(the hint toggles only hide the bar and arrow), since grading needs it.
+
+### Files and their jobs
+| File | Job | Analogy |
+|---|---|---|
+| `lib/chess/classify.ts` | Grades one move from the scores before/after it | The examiner's marking scheme |
+| `lib/chess/hanging.ts` | Finds pieces the opponent can win | A friend saying "your bishop!" |
+| `lib/chess/review.ts` | Combines evaluations + grade + best move (in SAN) + hanging pieces for every move | The marked exam paper |
+| `lib/engine/PositionAnalyzer.ts` | Evaluates every position once, newest first, remembers results | The analyst's to-do list |
+| `hooks/useGameAnalysis.ts` | Connects the analyzer to React; feeds eval bar, arrow, grades | The analyst's desk |
+| `components/MoveReviewCard.tsx` | "Your last move: Ba6 ?? Blunder…" | The report card |
+| `components/moveLabels.ts` | Symbol, name and colour of each grade | The legend |
+| `vitest.config.ts` | Teaches the test runner the `@/…` import shortcut | — |
+
+`useChessGame` now also records every move's FEN before and after it
+(chess.js keeps these), and the list of all positions in the game.
+
+### What happens after you play Ba6?? (a real test)
+1. `makeMove` plays it; the snapshot gets a new move and a new position.
+2. `useGameAnalysis` hands the analyzer the positions, newest first.
+   The position after e6 (before Ba6) was already finished; the position
+   after Ba6 is new, so it's searched now, while the bot thinks in parallel.
+3. When that search finishes, `reviewGame` has both scores for Ba6:
+   before ≈ +0.3, after ≈ −6.5 → winning chances drop ~45 points → **blunder**.
+4. It also converts Stockfish's choice (`d2d4`) to `d4`, and `hanging.ts`
+   finds the bishop on a6 attacked and undefended.
+5. The move list shows `Ba6??` and the card shows the cost, "best was d4",
+   and "⚠ Left your bishop on a6 undefended".
+
+### Key decisions
+- **Grade by winning chances, not raw pawns** (see above). Same method as Lichess.
+- **Grade only finished evaluations.** Live results change every fraction of
+  a second; a grade that flips from "mistake" to "good" would be confusing.
+- **Evaluate each position once, remember it by FEN.** Undo, then replaying
+  the same move, costs nothing; reviews of old moves stay available.
+- **Cap each search (depth 16 / 1.5 s).** Grades arrive about a second after
+  a move. Depth 16 is far beyond what matters for beginner mistakes.
+- **Grade the bot's moves too.** It shows when the bot (at low ratings) made
+  a mistake you can punish, and it's free since every position is analysed anyway.
+- **"Pawns" are Stockfish's pawns.** Modern Stockfish scales its scores to
+  winning chances, so a lost bishop can show as −6 rather than −3. The
+  number means "how much worse", not a literal piece count.
+- **A fake engine in tests.** `PositionAnalyzer` accepts anything with a
+  `search` method, so its to-do-list logic is tested without a browser.
+
 ---
 
 ## Glossary
@@ -241,3 +329,10 @@ recreates them.
   doesn't freeze the page.
 - **Elo** — a rating number for playing strength (beginner ~600–1000,
   club player ~1500, master ~2200+).
+- **Move grade / classification** — best, good, inaccuracy (?!), mistake (?),
+  blunder (??): how much a move hurt the mover's winning chances.
+- **Winning chances** — the eval turned into 0–100 ("how likely is this side
+  to win"); used for the eval bar and for grading.
+- **Centipawn loss** — how many centipawns of evaluation a move gave away.
+- **Hanging piece** — a piece the opponent can capture and come out ahead.
+- **Heuristic** — a rule of thumb that's usually right but not always.

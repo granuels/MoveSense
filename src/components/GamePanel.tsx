@@ -13,20 +13,24 @@
  *
  * MOVE LIST READABILITY
  * Column headers say which side each column is (White / Black, with a colour
- * dot), the newest move is highlighted, and rows are striped.
+ * dot), the newest move is highlighted, and rows are striped. Each move gets
+ * its grade symbol (Phase 3) once Stockfish has graded it.
  */
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import type { MoveLabel } from "@/lib/chess/classify";
+import { MOVE_LABELS } from "./moveLabels";
 
 type Props = {
   statusText: string;
   turn: "w" | "b" | null; // whose move it is, or null when the game is over
   history: string[];
+  labels?: (MoveLabel | null)[]; // grade of each move in `history` (null = not graded yet)
   onUndo: () => void;
   onReset: () => void;
   canUndo: boolean;
-  children?: ReactNode; // extra section under the status (the game settings)
+  children?: ReactNode; // extra sections under the status (move review, game settings)
   className?: string;
 };
 
@@ -34,7 +38,7 @@ const Dot = ({ color }: { color: "w" | "b" }) => (
   <span className={`size-2.5 shrink-0 rounded-full ring-1 ring-zinc-400 ${color === "w" ? "bg-white" : "bg-zinc-900"}`} />
 );
 
-export function GamePanel({ statusText, turn, history, onUndo, onReset, canUndo, children, className = "" }: Props) {
+export function GamePanel({ statusText, turn, history, labels = [], onUndo, onReset, canUndo, children, className = "" }: Props) {
   // Group the flat list ["e4","e5","Nf3","Nc6"] into numbered pairs:
   // 1. e4 e5   2. Nf3 Nc6 — the way chess players read a game.
   const rows: { num: number; white: string; black?: string }[] = [];
@@ -50,9 +54,20 @@ export function GamePanel({ statusText, turn, history, onUndo, onReset, canUndo,
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [history.length]);
 
-  const moveCell = (san: string | undefined, index: number) => (
-    <span className={`justify-self-start rounded px-2 py-0.5 ${index === latest ? "bg-amber-400/25 font-semibold" : ""}`}>{san ?? ""}</span>
-  );
+  // A move plus its grade symbol (★ ✓ ?! ? ??) once Stockfish has graded it.
+  const moveCell = (san: string | undefined, index: number) => {
+    const label = labels[index];
+    return (
+      <span className={`justify-self-start rounded px-2 py-0.5 ${index === latest ? "bg-amber-400/25 font-semibold" : ""}`}>
+        {san ?? ""}
+        {san && label && (
+          <span className={`ml-1 text-xs font-bold ${MOVE_LABELS[label].text}`} title={MOVE_LABELS[label].name}>
+            {MOVE_LABELS[label].symbol}
+          </span>
+        )}
+      </span>
+    );
+  };
 
   return (
     <aside

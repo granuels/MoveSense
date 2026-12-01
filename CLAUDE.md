@@ -39,7 +39,10 @@ grounded in engine facts. Portfolio/resume project.
       analysis), ELO 600–2400 (UCI_Elo ≥1320, MultiPV temperature pick below),
       eval bar, best-move arrow, play as Black, undo to your turn.
       Engine files copied to public/stockfish by postinstall (gitignored).
-- [ ] Phase 3: move classifier (centipawn loss) + hanging-piece heuristics, tests
+- [x] Phase 3: move grades (best/good/inaccuracy/mistake/blunder) from the
+      drop in winning chances (Lichess thresholds 5/10/15), centipawn loss,
+      hanging-piece heuristic, review card + list symbols. Analysis engine now
+      evaluates every position once (PositionAnalyzer, newest first, by FEN).
 - [ ] Phase 4: AI coach: engine-grounded prompts, SSE streaming, AbortController
 - [ ] Phase 5: what-if chat with session memory, Rewind & Retry, habit tracker
 - [ ] Phase 6: Chess.com/Lichess/PGN importer, turning points, post-game report

@@ -26,6 +26,7 @@ import { useCallback, useState } from "react";
 import { Chess, type Move, type Square } from "chess.js";
 import { getGameStatus, type GameStatus } from "@/lib/chess/gameStatus";
 import { getMaterialSummary, type MaterialSummary } from "@/lib/chess/material";
+import type { PlayedMove } from "@/lib/chess/review";
 
 /** A square a piece can legally move to; `capture` = an enemy piece is taken there. */
 export type MoveTarget = { to: string; capture: boolean };
@@ -38,10 +39,22 @@ export type GameSnapshot = {
   lastMove: { from: string; to: string } | null; // tinted on the board
   checkSquare: string | null; // the king's square if the side to move is in check
   material: MaterialSummary; // captured pieces + who's ahead
+  moves: PlayedMove[]; // every move with the position before/after it (for move grading)
+  positions: string[]; // every position: the start, then after each move (for analysis)
 };
 
 function takeSnapshot(chess: Chess): GameSnapshot {
-  const last = chess.history({ verbose: true }).at(-1);
+  const verbose = chess.history({ verbose: true });
+  const last = verbose.at(-1);
+  // chess.js records the FEN before and after each move, which is exactly
+  // what grading needs. `uci` = from + to (+ promotion piece), Stockfish's format.
+  const moves: PlayedMove[] = verbose.map((m) => ({
+    san: m.san,
+    uci: m.from + m.to + (m.promotion ?? ""),
+    color: m.color,
+    before: m.before,
+    after: m.after,
+  }));
   // If the side to move is in check, find their king (it gets a red glow).
   const checkSquare = chess.inCheck()
     ? (chess.board().flat().find((p) => p?.type === "k" && p.color === chess.turn())?.square ?? null)
@@ -54,6 +67,8 @@ function takeSnapshot(chess: Chess): GameSnapshot {
     lastMove: last ? { from: last.from, to: last.to } : null,
     checkSquare,
     material: getMaterialSummary(chess),
+    moves,
+    positions: moves.length > 0 ? [moves[0].before, ...moves.map((m) => m.after)] : [chess.fen()],
   };
 }
 
