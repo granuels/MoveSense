@@ -552,6 +552,41 @@ That's how "and why is that?" works. A new game starts a fresh chat.
 
 ---
 
+## Layout update — no header, responsive on every screen
+
+### What changed
+- **The header is gone.** The "MoveSense" title and the settings toolbar
+  took a full row at the top. Now a slim row with just the ♞ logo and one
+  **⚙ Settings** button sits at the top of a column, so the board column
+  gets the whole screen height.
+- **All settings live in the Settings panel**: strength, play as
+  White/Black, Guided play, AI coach. Click outside or press Escape to close.
+- **Every screen size has its own arrangement** (the `.play` grid in
+  `globals.css`, using named areas `brand`, `coach`, `board`, `side`):
+
+| Screen | Arrangement |
+|---|---|
+| Phone (< 768px) | logo row / board / coach / best moves, moves, habits, stacked; page scrolls |
+| Tablet (768–1099px) | board on the left; logo row, coach and side stacked on the right |
+| Laptop / monitor (≥ 1100px) | coach column (logo on top) / board / side column; fits with no scrolling |
+| Big monitor (≥ 2200px) | wider side columns; the board grows up to 80rem to fill the height |
+
+### Key decisions
+- **Why no header?** On a laptop, height is the scarce thing: the board's
+  size is limited by screen height. Every row above it makes the board
+  smaller. A logo doesn't need a whole row.
+- **Why a Settings button instead of a toolbar?** Settings change rarely;
+  the opponent's strength is already shown on its player bar. One button
+  works the same on a phone and on a 4K monitor.
+- **How the board picks its size:** `--board` is the smallest of (space
+  left after the side columns), (screen height minus padding and player
+  bars) and a maximum. So it's always the biggest square that fits.
+- **Tested at:** 390×844 (phone), 820×1180 (tablet), 1024×768, 1280×800,
+  1440×900, 1920×1080 and 2560×1440. No sideways scrolling anywhere; from
+  1280×800 up, everything fits on one screen.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -617,3 +652,7 @@ That's how "and why is that?" works. A new game starts a fresh chat.
   browser; survives closing the tab, stays on your computer.
 - **Idempotent** — doing something twice has the same effect as once (a
   habit saved twice is still counted once).
+- **Responsive design** — one page that rearranges itself for the screen
+  it's on (phone, tablet, laptop, monitor) instead of separate versions.
+- **Media query** — a CSS rule that only applies above/below a screen
+  width, e.g. `@media (min-width: 1100px)`.

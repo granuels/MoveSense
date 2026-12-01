@@ -13,8 +13,10 @@
  *   detectHabits + useHabits (repeated mistakes, remembered across games)
  *
  * LAYOUT: three columns on wide screens (the `.play` grid in globals.css):
- *   header: MoveSense ............ settings toolbar (GameSettings)
- *   [ The Coach + chat ]   [ players + eval bar + board ]   [ Best moves · Moves · Habits ]
+ *   [ ♞ logo · ⚙ Settings ]
+ *   [ The Coach + chat    ]   [ players + eval bar + board ]   [ Best moves · Moves · Habits ]
+ * No full-width header: the logo row sits at the top of a column, so the
+ * board can use the whole height of the screen. Phones stack everything.
  *
  * The decisions made here are "game glue": who may move, Undo going back
  * to your turn, Rewind & Retry, new games, which arrow to draw.
@@ -216,16 +218,17 @@ export default function Home() {
   const orientation = you === "w" ? "white" : "black";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[110rem] flex-col gap-5 px-6 py-5">
-      <header className="relative z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold tracking-wide">
-          <span className="grid size-9 place-items-center rounded-full border border-gilt/60 bg-card text-xl text-accent shadow-sm">♞</span>
-          MoveSense
-        </h1>
-        <GameSettings settings={settings} onChange={changeSettings} />
-      </header>
-
+    <main className="mx-auto w-full max-w-[170rem] px-4 py-4 sm:px-6 sm:py-5">
       <div className="play">
+        {/* Brand row: the logo + the settings button (no full-width header). */}
+        <div className="relative z-20 flex items-center justify-between gap-3 [grid-area:brand]">
+          <h1 title="MoveSense" className="grid size-10 place-items-center rounded-full border border-gilt/60 bg-card text-2xl text-accent shadow-sm">
+            <span aria-hidden>♞</span>
+            <span className="sr-only">MoveSense</span>
+          </h1>
+          <GameSettings settings={settings} onChange={changeSettings} />
+        </div>
+
         <CoachPanel
           className="[grid-area:coach]"
           statusText={statusText(game.status, you)}

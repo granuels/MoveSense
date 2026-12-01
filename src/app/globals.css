@@ -77,44 +77,60 @@ body {
 /*
  * THE PAGE LAYOUT (used by page.tsx as className="play").
  * A CSS grid with named areas, so each screen size just re-arranges them:
- *   phones:  board / coach / side, stacked
- *   ≥768px:  board on the left, coach and side stacked on the right
- *   ≥1100px: coach | board | side, three columns
+ *   phones:  logo row / board / coach / side, stacked
+ *   ≥768px:  board on the left; logo row, coach and side stacked on the right
+ *   ≥1100px: three columns; the logo row sits on top of the coach column
+ * There is no full-width header, so the board column gets the whole height.
  * --side is the width of a side column. --board is the board's size: the
  * largest square that fits next to the columns (width limit) AND fits the
  * screen height (height limit), whichever is smaller. The numbers subtracted
- * are the page padding, the gaps between columns, the eval bar, the header
- * and the two player bars.
+ * are the page padding, the gaps between columns, the eval bar and the two
+ * player bars.
  */
 .play {
-  --board: calc(100vw - 5.5rem);
+  --board: calc(100vw - 4.5rem); /* phone: 2rem padding + eval bar and gap */
   display: grid;
-  gap: 1.75rem;
+  gap: 1.25rem;
   justify-content: center;
-  grid-template-columns: auto;
-  grid-template-areas: "board" "coach" "side";
+  grid-template-columns: minmax(0, auto);
+  grid-template-areas: "brand" "board" "coach" "side";
+}
+@media (min-width: 640px) {
+  .play {
+    --board: min(calc(100vw - 5.5rem), 40rem);
+  }
 }
 @media (min-width: 768px) {
   .play {
     --side: 18rem;
-    --board: min(calc(100vw - var(--side) - 8.5rem), calc(100dvh - 13rem), 52rem);
+    --board: min(calc(100vw - var(--side) - 8.5rem), calc(100dvh - 9.5rem), 52rem);
+    gap: 1rem 1.75rem;
     grid-template-columns: auto var(--side);
-    grid-template-areas: "board coach" "board side";
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "board brand" "board coach" "board side";
     align-items: start;
   }
 }
 @media (min-width: 1100px) {
   .play {
     --side: 17rem;
-    --board: min(calc(100vw - 2 * var(--side) - 10.5rem), calc(100dvh - 13rem), 56rem);
+    --board: min(calc(100vw - 2 * var(--side) - 10.5rem), calc(100dvh - 9.5rem), 80rem);
     grid-template-columns: var(--side) auto var(--side);
-    grid-template-areas: "coach board side";
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "brand board side" "coach board side";
     align-items: stretch;
   }
 }
 @media (min-width: 1536px) {
   .play {
     --side: 21rem;
+  }
+}
+/* Big monitors (1440p, 4K): wider side columns, so the board (up to 80rem)
+   and both columns fill the screen instead of floating in empty space. */
+@media (min-width: 2200px) {
+  .play {
+    --side: 25rem;
   }
 }
 

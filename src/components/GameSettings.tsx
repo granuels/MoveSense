@@ -1,27 +1,31 @@
 /**
- * GameSettings.tsx — the settings toolbar in the page header:
+ * GameSettings.tsx — one "⚙ Settings" button that opens a small panel:
  *
- *   Stockfish 1200 · you play White [Change]   Guided play ⬤   AI coach ⬤
+ *   Stockfish strength  ───●───── 1200
+ *   Play as             [White|Black]
+ *   Guided play  ⬤      AI coach  ⬤
  *
  * WHAT EACH CONTROL MEANS
- *   Change      – opens a small panel: opponent strength + White/Black.
+ *   Strength    – how well Stockfish plays (600–2400).
+ *   Play as     – your side. Choosing one starts a new game (switching
+ *                 sides mid-game would hand the bot your position).
  *   Guided play – help DURING the game: the who's-winning bar and the
  *                 "Your best moves" panel with its arrows. Off = play on
  *                 your own, like a real game.
  *   AI coach    – Claude's explanation AFTER each of your moves, and the
  *                 chat (off = no requests, no cost).
- * "Dumb": shows the current values and reports changes upward.
  *
- * WHY IN THE HEADER: the header row is wide and was nearly empty, while the
- * side columns were running out of height on laptop screens. Settings
- * change rarely, so a slim toolbar suits them.
+ * WHY A BUTTON + PANEL (instead of a toolbar): settings change rarely, so
+ * they shouldn't take up space on screen all the time. The opponent's
+ * strength is already visible on its player bar. One small button works
+ * the same on a big monitor and on a phone.
  *
- * Choosing a side starts a new game (switching sides mid-game would hand
- * the bot your position). Changing the strength applies from the bot's next move.
+ * "Dumb": shows the current values and reports changes upward. Clicking
+ * outside the panel (or pressing Escape) closes it.
  */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_ELO, MIN_ELO } from "@/lib/engine/strength";
 
 export type Settings = {
@@ -40,86 +44,89 @@ const label = "text-[11px] font-semibold tracking-[0.16em] text-muted uppercase"
 
 export function GameSettings({ settings, onChange }: Props) {
   const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // Close on a click outside the panel, or on Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-      {/* Opponent summary + the Change panel */}
-      <div className="relative flex items-center gap-2">
-        <span>
-          Stockfish <b className="font-display">{settings.elo}</b> · you play{" "}
-          <b>{settings.playerColor === "w" ? "White" : "Black"}</b>
-        </span>
-        <button
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          className="rounded-md border border-gilt/50 bg-card px-2.5 py-0.5 font-semibold text-accent transition hover:bg-wash"
-        >
-          {open ? "Done" : "Change"}
-        </button>
-        {open && (
-          <div className="card absolute top-full right-0 z-20 mt-2 w-72 p-4 sm:left-0 sm:right-auto">
-            <OpponentControls settings={settings} onChange={onChange} />
+    <div ref={boxRef} className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex items-center gap-1.5 rounded-md border border-gilt/50 bg-card px-3 py-1 text-sm font-semibold text-accent shadow-sm transition hover:bg-wash"
+      >
+        <span aria-hidden>⚙</span> Settings
+      </button>
+      {open && (
+        <div className="card absolute top-full right-0 z-30 mt-2 flex w-[min(18rem,calc(100vw-2rem))] flex-col gap-4 p-4">
+          <label className="flex flex-col gap-2">
+            <span className="flex items-baseline justify-between">
+              <span className={label}>Stockfish strength</span>
+              <span className="font-display text-sm font-bold tabular-nums">{settings.elo}</span>
+            </span>
+            <input
+              type="range"
+              min={MIN_ELO}
+              max={MAX_ELO}
+              step={100}
+              value={settings.elo}
+              onChange={(e) => onChange({ elo: Number(e.target.value) })}
+              className="accent-accent"
+            />
+          </label>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className={label}>Play as</span>
+              <div className="grid grid-cols-2 overflow-hidden rounded-md border border-gilt/50 bg-card text-sm">
+                {(["w", "b"] as const).map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => c !== settings.playerColor && onChange({ playerColor: c })}
+                    className={`px-3 py-1 font-semibold transition ${
+                      settings.playerColor === c ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink"
+                    }`}
+                  >
+                    {c === "w" ? "White" : "Black"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-muted">Choosing a side starts a new game.</p>
           </div>
-        )}
-      </div>
 
-      <Switch checked={settings.guided} onChange={(v) => onChange({ guided: v })} title="Guided play" hint="Best moves + winning bar" />
-      <Switch checked={settings.coach} onChange={(v) => onChange({ coach: v })} title="AI coach" hint="Explains moves, answers questions" />
-    </div>
-  );
-}
-
-/** Strength slider + White/Black choice (shown after "Change"). */
-function OpponentControls({ settings, onChange }: Props) {
-  return (
-    <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-2">
-        <span className="flex items-baseline justify-between">
-          <span className={label}>Stockfish strength</span>
-          <span className="font-display text-sm font-bold tabular-nums">{settings.elo}</span>
-        </span>
-        <input
-          type="range"
-          min={MIN_ELO}
-          max={MAX_ELO}
-          step={100}
-          value={settings.elo}
-          onChange={(e) => onChange({ elo: Number(e.target.value) })}
-          className="accent-accent"
-        />
-      </label>
-      <div className="flex items-center justify-between gap-3">
-        <span className={label}>Play as</span>
-        <div className="grid grid-cols-2 overflow-hidden rounded-md border border-gilt/50 bg-card text-sm">
-          {(["w", "b"] as const).map((c) => (
-            <button
-              key={c}
-              onClick={() => c !== settings.playerColor && onChange({ playerColor: c })}
-              className={`px-3 py-1 font-semibold transition ${
-                settings.playerColor === c ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink"
-              }`}
-            >
-              {c === "w" ? "White" : "Black"}
-            </button>
-          ))}
+          <div className="flex flex-col gap-2.5 border-t border-rule pt-3">
+            <Switch checked={settings.guided} onChange={(v) => onChange({ guided: v })} title="Guided play" hint="Best moves + winning bar" />
+            <Switch checked={settings.coach} onChange={(v) => onChange({ coach: v })} title="AI coach" hint="Explains moves, answers questions" />
+          </div>
         </div>
-      </div>
-      <p className="text-xs text-muted">Choosing a side starts a new game.</p>
+      )}
     </div>
   );
 }
 
-/** An on/off switch; the hint (what it does) shows as a tooltip. */
+/** An on/off switch with a one-line hint under its title. */
 function Switch(props: { checked: boolean; onChange: (v: boolean) => void; title: string; hint: string }) {
   const { checked, onChange, title, hint } = props;
   return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      title={`${hint} (${checked ? "on" : "off"})`}
-      className="flex items-center gap-2 font-semibold"
-    >
-      {title}
+    <button role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex items-center justify-between gap-3 text-left">
+      <span className="flex flex-col">
+        <span className="text-sm font-semibold">{title}</span>
+        <span className="text-xs text-muted">{hint}</span>
+      </span>
       <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-accent" : "bg-rule"}`}>
         <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${checked ? "left-[1.125rem]" : "left-0.5"}`} />
       </span>
