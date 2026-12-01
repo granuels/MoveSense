@@ -8,12 +8,16 @@
  * `advantage` is from White's point of view (+ = White ahead), so the bar
  * flips the sign for Black.
  *
+ * THE BADGE is a small heraldic shield in the player's colour; a gold
+ * outline and a "to move" tag show whose turn it is.
+ *
  * WHY SAME-TYPE PIECES OVERLAP
  * Captured pieces are grouped by type (pawns, then knights, …) and each group
  * is drawn slightly stacked, so 6 pawns take little room and the groups are
  * easy to count at a glance.
  */
 import type { PieceSymbol } from "chess.js";
+import { pieceUrl } from "./boardTheme";
 
 type Props = {
   name: string;
@@ -39,15 +43,18 @@ export function PlayerBar({ name, color, captured, advantage, active, detail, th
 
   return (
     <div className="flex h-10 items-center gap-3">
-      {/* Colour badge; the ring lights up when it's this player's turn. */}
-      <span
-        className={`size-7 shrink-0 rounded-sm transition ${color === "w" ? "bg-white" : "bg-[#111]"} ${
-          active ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : "ring-1 ring-rule"
-        }`}
-      />
-      <span className="font-semibold">
+      {/* Shield badge in the player's colour; gold outline when it's their turn. */}
+      <svg viewBox="0 0 24 28" className="h-8 w-7 shrink-0" aria-hidden>
+        <path
+          d="M12 1 L22 4.5 V13 C22 20 17.5 24.5 12 27 C6.5 24.5 2 20 2 13 V4.5 Z"
+          fill={color === "w" ? "#fcfaf5" : "#1c1730"}
+          stroke={active ? "#b8892f" : "#a79fc0"}
+          strokeWidth={active ? 2.5 : 1.2}
+        />
+      </svg>
+      <span className="font-display font-bold tracking-wide">
         {name}
-        {detail && <span className="ml-1.5 text-sm font-normal text-muted">{detail}</span>}
+        {detail && <span className="ml-1.5 font-sans text-sm font-normal tracking-normal text-muted">{detail}</span>}
       </span>
 
       <div className="flex items-center gap-1.5">
@@ -57,7 +64,7 @@ export function PlayerBar({ name, color, captured, advantage, active, detail, th
               // eslint-disable-next-line @next/next/no-img-element -- tiny static SVG icons; next/image adds nothing here
               <img
                 key={j}
-                src={`/pieces/staunty/${victimColor}${p.toUpperCase()}.svg`}
+                src={pieceUrl(`${victimColor}${p.toUpperCase()}`)}
                 alt={p}
                 draggable={false}
                 className={`size-6 ${j > 0 ? "-ml-3" : ""}`}
@@ -69,6 +76,9 @@ export function PlayerBar({ name, color, captured, advantage, active, detail, th
       </div>
 
       {thinking && <span className="ml-auto animate-pulse text-sm text-muted">thinking…</span>}
+      {active && !thinking && (
+        <span className="ml-auto rounded-full bg-gilt/15 px-2 py-0.5 text-xs font-semibold text-gilt">to move</span>
+      )}
     </div>
   );
 }

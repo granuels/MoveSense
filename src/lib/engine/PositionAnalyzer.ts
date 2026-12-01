@@ -12,6 +12,13 @@
  *   the analyzer works through them one at a time, newest first, skipping
  *   any it has already finished, and remembers every result (by FEN).
  *
+ * TOP 3 LINES (MultiPV 3)
+ * Each search asks Stockfish for its 3 best moves, not just one. Line 1
+ * grades moves (as before); all three power the "Your best moves" panel,
+ * which shows a player their real options. (Three lines take more work than
+ * one, so within the time cap the search goes a little less deep; still far
+ * deeper than beginner mistakes need.)
+ *
  * Each search is capped ("go depth 16 movetime 1500": stop at depth 16 or
  * after 1.5 s, whichever comes first) so the list keeps moving. A position
  * is never cut short just because a new move was played: its result is
@@ -27,13 +34,17 @@
  * so the tests (PositionAnalyzer.test.ts) can hand it a fake engine.
  */
 import type { SearchRequest, SearchResult } from "./StockfishEngine";
-import type { Score } from "./uci";
+import type { InfoLine, Score } from "./uci";
+
+/** One of Stockfish's candidate lines. Score from the side to move's view. */
+export type EngineLine = { score: Score; pv: string[] };
 
 /** An engine evaluation of one position. Score is from the SIDE TO MOVE's point of view. */
 export type Evaluation = {
   score: Score;
   bestMove: string | null; // UCI, null when the game is over in this position
   pv: string[]; // the line Stockfish expects (first few moves, UCI); the coach explains it
+  lines: EngineLine[]; // the top lines (up to LINES), best first; lines[0] matches score/pv
   depth: number;
   final: boolean; // false = search still running (a live, partial result)
 };
@@ -42,6 +53,9 @@ type Engine = { search(req: SearchRequest): Promise<SearchResult> };
 
 export const ANALYSIS_GO = "go depth 16 movetime 1500";
 const PV_LENGTH = 6; // keep the first 6 half-moves of each line: enough to explain an idea
+export const LINES = 3; // how many candidate moves Stockfish reports per position
+
+const toLine = (info: InfoLine): EngineLine => ({ score: info.score, pv: info.pv.slice(0, PV_LENGTH) });
 
 export class PositionAnalyzer {
   private results = new Map<string, Evaluation>();
@@ -76,13 +90,24 @@ export class PositionAnalyzer {
     while (!this.disposed) {
       const fen = this.nextJob();
       if (!fen) break;
+      const latest = new Map<number, InfoLine>(); // newest line per rank (1, 2, 3)
       const result = await this.engine.search({
         fen,
         go: ANALYSIS_GO,
-        options: { MultiPV: 1 },
+        options: { MultiPV: LINES },
         onInfo: (info) => {
+          latest.set(info.multipv, info);
+          // Stockfish reports ranks 1, 2, 3 for each depth; publish once the
+          // best line (rank 1) has a new result.
           if (info.multipv === 1) {
-            this.store(fen, { score: info.score, bestMove: info.pv[0] ?? null, pv: info.pv.slice(0, PV_LENGTH), depth: info.depth, final: false });
+            this.store(fen, {
+              score: info.score,
+              bestMove: info.pv[0] ?? null,
+              pv: info.pv.slice(0, PV_LENGTH),
+              lines: [...latest.entries()].sort(([a], [b]) => a - b).map(([, l]) => toLine(l)),
+              depth: info.depth,
+              final: false,
+            });
           }
         },
       });
@@ -92,6 +117,7 @@ export class PositionAnalyzer {
         score: top?.score ?? live?.score ?? { type: "cp", value: 0 },
         bestMove: result.bestMove,
         pv: top?.pv.slice(0, PV_LENGTH) ?? live?.pv ?? [],
+        lines: result.lines.length > 0 ? result.lines.map(toLine) : (live?.lines ?? []),
         depth: top?.depth ?? live?.depth ?? 0,
         final: true,
       });

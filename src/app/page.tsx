@@ -1,40 +1,39 @@
 /**
- * page.tsx — the home page ("/"): you vs Stockfish.
+ * page.tsx — the home page ("/"): you vs Stockfish, with a coach.
  * It WIRES things together and holds almost no logic itself:
  *
- *   useChessGame (the game: rules via chess.js)
- *   useBotOpponent (when it's the bot's turn: ask Stockfish, play its move)
+ *   useChessGame    (the game: rules via chess.js)
+ *   useBotOpponent  (when it's the bot's turn: ask Stockfish, play its move)
  *   useGameAnalysis (a second, full-strength Stockfish: evaluates every
- *                    position → eval bar, best-move arrow, move grades)
- *   reviewGame (pure: evaluations → a grade for every move)
- *   useCoach (your latest move's facts → /api/coach → Claude's explanation)
- *        ↓ props                                         ↑ callbacks
- *   PlayerBar · EvalBar · ChessBoard · PlayerBar   +   GamePanel
- *                                    (MoveReviewCard + GameSettings inside)
+ *                    position, top 3 lines → eval bar, grades, your options)
+ *   reviewGame      (pure: evaluations → a grade for every move)
+ *   toCandidates    (pure: top 3 lines → "Your best moves")
+ *   useCoach        (your latest move's facts → /api/coach → Claude)
  *
- * The only decisions made here are "game glue":
- * - who may move: you, only on your turn (the board blocks the bot's pieces);
- * - Undo takes back your move AND the bot's reply, so it's your turn again;
- * - choosing a side starts a new game and flips the board.
+ * LAYOUT: three columns on wide screens (the `.play` grid in globals.css):
+ *   [ The Coach ]   [ players + eval bar + board ]   [ Best moves · Moves · Settings ]
+ * Medium screens: board on the left, coach + the rest stacked on the right.
+ * Phones: everything stacked. The board's size is the CSS variable --board,
+ * the largest square that fits beside the columns and within the height.
  *
- * LAYOUT (see Phase 1.5 in docs/LEARNING.md): one centred group; the board's
- * size is the CSS variable --board, the smallest of "fits the width" and
- * "fits the height". The eval bar sits beside the board, so its width
- * (1.75rem + gap) is reserved in that calculation.
+ * The only decisions made here are "game glue": who may move, Undo going
+ * back to your turn, choosing a side starting a new game, which arrow to draw.
  */
 "use client";
 
 import { useMemo, useState } from "react";
+import { BestMoves } from "@/components/BestMoves";
 import { ChessBoard } from "@/components/ChessBoard";
+import { CoachPanel } from "@/components/CoachPanel";
 import { EvalBar } from "@/components/EvalBar";
-import { GamePanel } from "@/components/GamePanel";
 import { GameSettings, type Settings } from "@/components/GameSettings";
-import { MoveReviewCard } from "@/components/MoveReviewCard";
+import { MoveList } from "@/components/MoveList";
 import { PlayerBar } from "@/components/PlayerBar";
 import { useBotOpponent } from "@/hooks/useBotOpponent";
-import { useCoach } from "@/hooks/useCoach";
 import { useChessGame } from "@/hooks/useChessGame";
+import { useCoach } from "@/hooks/useCoach";
 import { useGameAnalysis } from "@/hooks/useGameAnalysis";
+import { toCandidates } from "@/lib/chess/candidates";
 import { describeStatus, type GameStatus } from "@/lib/chess/gameStatus";
 import { reviewGame } from "@/lib/chess/review";
 import { buildCoachFacts } from "@/lib/coach/facts";
@@ -46,9 +45,12 @@ export default function Home() {
     elo: 1200,
     playerColor: "w",
     showEval: true,
-    showBestMove: false,
+    hints: true,
     coach: true,
   });
+  // Which "best move" the mouse is over, remembered WITH its position so it
+  // can't point at a move from an earlier position.
+  const [hovered, setHovered] = useState<{ fen: string; uci: string } | null>(null);
 
   const you = settings.playerColor;
   const bot = you === "w" ? "b" : "w";
@@ -57,7 +59,7 @@ export default function Home() {
   const turn = playing ? sideToMove : null; // null = game over
 
   const { thinking } = useBotOpponent({ fen: game.fen, botToMove: turn === bot, elo: settings.elo, makeMove: game.makeMove });
-  // Always on (not only when the hints are shown): move grading needs it.
+  // Always on (not only when hints are shown): move grading needs it.
   const analysis = useGameAnalysis(game.positions);
   // One grade per move (null while still being analysed). useMemo: only
   // recompute when the moves or the evaluations actually change.
@@ -75,9 +77,29 @@ export default function Home() {
   }, [yourLast, lastReview, game.moves, analysis.evaluations]);
   const coach = useCoach(coachFacts, settings.coach);
 
+  // Your best moves: Stockfish's top lines for the current position, once it
+  // has looked deep enough (depth 10+) that the list won't jump around.
+  const current = analysis.evaluations.get(game.fen);
+  const yourTurn = turn === you;
+  const candidates = useMemo(
+    () => (yourTurn && current && (current.final || current.depth >= 10) ? toCandidates(game.fen, current) : []),
+    [yourTurn, current, game.fen],
+  );
+  const optionsState = !settings.hints ? "off" : !yourTurn ? "waiting" : candidates.length === 0 ? "loading" : "ready";
+  const highlighted =
+    optionsState !== "ready"
+      ? null
+      : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
+
   function changeSettings(changes: Partial<Settings>) {
     setSettings((s) => ({ ...s, ...changes }));
     if (changes.playerColor) game.reset(); // new side → new game
+  }
+
+  function playOption(uci: string) {
+    if (!yourTurn) return;
+    const { from, to, promotion } = uciToMove(uci);
+    game.makeMove(from, to, promotion);
   }
 
   // Undo back to YOUR turn: if the bot moved last, take back its move and yours.
@@ -87,85 +109,79 @@ export default function Home() {
     game.undo(Math.min(lastMover === bot ? 2 : 1, game.history.length));
   }
 
-  const bestMoveArrow =
-    settings.showBestMove && turn === you && analysis.bestMove ? [uciToMove(analysis.bestMove)] : [];
   const orientation = you === "w" ? "white" : "black";
 
-  // Bars: the opponent sits at the top, you at the bottom (like every chess site).
-  const bars = {
-    bot: (
-      <PlayerBar
-        name="Stockfish"
-        detail={String(settings.elo)}
-        color={bot}
-        captured={bot === "w" ? game.material.capturedByWhite : game.material.capturedByBlack}
-        advantage={game.material.advantage}
-        active={turn === bot}
-        thinking={thinking}
-      />
-    ),
-    you: (
-      <PlayerBar
-        name="You"
-        color={you}
-        captured={you === "w" ? game.material.capturedByWhite : game.material.capturedByBlack}
-        advantage={game.material.advantage}
-        active={turn === you}
-      />
-    ),
-  };
-
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-6">
-      <div className="flex flex-col gap-5 [--board:calc(100vw-4.25rem)] md:[--board:min(calc(100vw-28.5rem),calc(100dvh-12rem),56rem)]">
-        <header className="flex items-baseline justify-between border-b border-rule pb-3">
-          <h1 className="text-xl font-bold tracking-tight">MoveSense</h1>
-          <p className="hidden text-[11px] font-medium uppercase tracking-[0.14em] text-muted sm:block">
-            AI chess coach · grounded in Stockfish
-          </p>
-        </header>
+    <main className="mx-auto flex min-h-dvh w-full max-w-[110rem] flex-col gap-5 px-6 py-5">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold tracking-wide">
+          <span className="grid size-9 place-items-center rounded-full border border-gilt/60 bg-card text-xl text-accent shadow-sm">♞</span>
+          MoveSense
+        </h1>
+        <p className="hidden font-display text-xs font-bold tracking-[0.2em] text-muted uppercase sm:block">
+          A chess coach · grounded in Stockfish
+        </p>
+      </header>
 
-        <div className="flex flex-col md:flex-row md:gap-8">
-          <div className="flex flex-col gap-2">
-            {bars.bot}
-            <div className="flex gap-2">
-              {settings.showEval && (
-                <EvalBar score={analysis.score} orientation={orientation} result={resultOf(game.status)} />
-              )}
-              <div className="w-(--board)">
-                <ChessBoard
-                  fen={game.fen}
-                  // `!== null` converts "Move or null" into the true/false the board expects
-                  onMove={(from, to) => game.makeMove(from, to) !== null}
-                  getTargets={game.getTargets}
-                  lastMove={game.lastMove}
-                  checkSquare={game.checkSquare}
-                  movableColor={turn === you ? you : null}
-                  arrows={bestMoveArrow}
-                  orientation={orientation}
-                />
-              </div>
+      <div className="play">
+        <CoachPanel
+          className="[grid-area:coach]"
+          statusText={statusText(game.status, you)}
+          turn={turn}
+          move={yourLast === -1 ? null : { number: Math.floor(yourLast / 2) + 1, san: game.moves[yourLast].san, color: you }}
+          review={lastReview}
+          coach={coach}
+          onUndo={undo}
+          canUndo={yourMovesMade > 0}
+          onReset={game.reset}
+        />
+
+        <div className="flex flex-col gap-3 [grid-area:board]">
+          <PlayerBar
+            name="Stockfish"
+            detail={String(settings.elo)}
+            color={bot}
+            captured={bot === "w" ? game.material.capturedByWhite : game.material.capturedByBlack}
+            advantage={game.material.advantage}
+            active={turn === bot}
+            thinking={thinking}
+          />
+          <div className="flex gap-3">
+            {settings.showEval && <EvalBar score={analysis.score} orientation={orientation} result={resultOf(game.status)} />}
+            <div className="w-(--board)">
+              <ChessBoard
+                fen={game.fen}
+                // `!== null` converts "Move or null" into the true/false the board expects
+                onMove={(from, to) => game.makeMove(from, to) !== null}
+                getTargets={game.getTargets}
+                lastMove={game.lastMove}
+                checkSquare={game.checkSquare}
+                movableColor={yourTurn ? you : null}
+                arrows={highlighted ? [uciToMove(highlighted)] : []}
+                orientation={orientation}
+              />
             </div>
-            {bars.you}
           </div>
+          <PlayerBar
+            name="You"
+            color={you}
+            captured={you === "w" ? game.material.capturedByWhite : game.material.capturedByBlack}
+            advantage={game.material.advantage}
+            active={yourTurn}
+          />
+        </div>
 
-          <GamePanel
-            className="md:w-80"
-            statusText={statusText(game.status, you)}
-            turn={turn}
-            history={game.history}
-            labels={reviews.map((r) => r?.label ?? null)}
-            onUndo={undo}
-            canUndo={yourMovesMade > 0}
-            onReset={game.reset}
-          >
-            <MoveReviewCard
-              move={yourLast === -1 ? null : { number: Math.floor(yourLast / 2) + 1, san: game.moves[yourLast].san, color: you }}
-              review={lastReview}
-              coach={coach}
-            />
-            <GameSettings settings={settings} onChange={changeSettings} />
-          </GamePanel>
+        <div className="flex flex-col gap-5 [grid-area:side]">
+          <BestMoves
+            state={optionsState}
+            candidates={candidates}
+            highlighted={highlighted}
+            onHover={(uci) => setHovered(uci ? { fen: game.fen, uci } : null)}
+            onPlay={playOption}
+            onTurnOn={() => changeSettings({ hints: true })}
+          />
+          <MoveList className="flex-1" history={game.history} labels={reviews.map((r) => r?.label ?? null)} />
+          <GameSettings settings={settings} onChange={changeSettings} />
         </div>
       </div>
     </main>

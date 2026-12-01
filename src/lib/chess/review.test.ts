@@ -16,6 +16,7 @@ const evaluation = (cp: number, bestMove: string | null, final = true): Evaluati
   score: { type: "cp", value: cp },
   bestMove,
   pv: bestMove ? [bestMove] : [],
+  lines: [],
   depth: 16,
   final,
 });

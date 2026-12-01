@@ -384,6 +384,74 @@ not just its first move, because the line is what explains WHY.
 
 ---
 
+## Redesign — three columns, "lavender court" look, and Your Best Moves
+
+### Why
+Everything was squeezed into one right-hand panel while the sides of the
+screen sat empty, and the coach's note needed scrolling. The coach is the
+heart of the app, so it now gets its own column, and every panel is visible
+at a glance on a normal laptop screen.
+
+### The layout
+```
+[ THE COACH ]        [ Stockfish bar      ]        [ YOUR BEST MOVES ]
+ status               [ eval | BOARD      ]         [ MOVES (scrolls) ]
+ last move + seal     [ You bar           ]         [ SETTINGS        ]
+ handwritten note
+ Undo / New game
+```
+It's a CSS grid with named areas (the `.play` class in `globals.css`):
+three columns from 1100px wide, board + one stacked column on tablets,
+everything stacked on phones. The board's size (`--board`) is the largest
+square that fits beside the columns AND within the screen height.
+
+### The look
+Light lavender page with a faint diamond lattice (like heraldic patterns),
+paper-coloured cards with a thin gold double frame (`.card`), headings in
+Cinzel (Roman-inscription capitals), the coach's note in Kalam handwriting
+under a gold quotation mark, shield-shaped player badges, a lavender/indigo
+board, and the medieval-styled **Fantasy** pieces (Maurizio Monge, MIT
+license: free for any use, credit in `public/pieces/fantasy/LICENSE.md`).
+Grades appear as coloured "wax seals" that pop in.
+
+### Your Best Moves (new)
+Grading only tells you what went wrong afterwards. To learn, you also need
+to see good options BEFORE you move. So on your turn the right column lists
+Stockfish's top 3 moves (I, II, III), each with its score for you and the
+line Stockfish expects next ("then d5 Nc3 …"). Hover one to see its arrow
+on the board; click it to play it. The "Hints" setting turns it off.
+
+How: the analysis engine now asks for **MultiPV 3** (its 3 best lines)
+for every position and keeps them in `Evaluation.lines`. Line 1 still
+grades moves; `lib/chess/candidates.ts` turns the 3 lines into readable
+options (normal notation, duplicates removed: mid-search, a shallower
+line can briefly repeat a move).
+
+### Files
+| File | Job |
+|---|---|
+| `components/Card.tsx` | The framed paper panel + gold-ruled heading every section uses |
+| `components/CoachPanel.tsx` | Left column: status, last move + seal, facts, coach note, buttons |
+| `components/BestMoves.tsx` | Your top 3 options; hover = arrow, click = play |
+| `components/MoveList.tsx` | The numbered move list with grade symbols |
+| `lib/chess/candidates.ts` | Engine lines → ranked options in SAN (tested) |
+| `app/globals.css` | Colour tokens, `.card`, the `.play` grid, the seal animation |
+| `app/layout.tsx` | The three typefaces (Inter, Cinzel, Kalam) |
+(`GamePanel.tsx` and `MoveReviewCard.tsx` were replaced by these.)
+
+### Key decisions
+- **Coach in its own column, no scrolling.** A short note (≤ 3 sentences)
+  in a full column fits at a glance; slightly smaller handwriting on
+  mid-size screens keeps it fitting there too.
+- **No decorated first letter.** A big drop-cap split move names ("Ba6" →
+  "B" + "a6"); a gold quotation mark gives the manuscript feel without that.
+- **Hints on by default, one click to play.** It's a learning tool; anyone
+  who wants to think alone turns Hints off.
+- **Light only.** The lavender theme is the design; a dark version would be
+  a different design, not a colour swap.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -439,3 +507,7 @@ not just its first move, because the line is what explains WHY.
   instructions (system) plus this request's content (the fact sheet).
 - **Grounding** — giving the model verified facts to explain, so it doesn't
   make things up ("hallucinate").
+- **CSS grid / grid areas** — a layout where you name regions ("coach",
+  "board", "side") and rearrange them per screen size.
+- **Candidate moves** — the few best options in a position; strong players
+  always compare candidates before moving.

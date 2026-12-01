@@ -16,6 +16,7 @@ const evaluation = (cp: number, pv: string[]): Evaluation => ({
   score: { type: "cp", value: cp },
   bestMove: pv[0] ?? null,
   pv,
+  lines: [],
   depth: 16,
   final: true,
 });
@@ -61,7 +62,7 @@ describe("buildCoachFacts", () => {
     const moves = play("f3", "e5", "g4", "Qh4#");
     const mate = moves[3];
     const b = evaluation(-500, ["d8h4"]);
-    const a: Evaluation = { score: { type: "mate", value: 0 }, bestMove: null, pv: [], depth: 0, final: true };
+    const a: Evaluation = { score: { type: "mate", value: 0 }, bestMove: null, pv: [], lines: [], depth: 0, final: true };
     const f = buildCoachFacts(mate, 3, reviewMove(mate, b, a), b, a);
     expect(f.checkmate).toBe(true);
     expect(f.evalAfter).toBe("mate delivered");

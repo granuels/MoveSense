@@ -19,7 +19,8 @@ grounded in engine facts. Portfolio/resume project.
 ## Stack (decided)
 - All TypeScript: Next.js (App Router, `src/`), Tailwind, Vitest, Zod.
 - chess.js v1 (rules; `move()` throws on illegal moves) + react-chessboard v5
-  (uses a single `options` prop).
+  (uses a single `options` prop). Pieces: public/pieces/fantasy (PIECE_SET in
+  boardTheme.tsx).
 - Stockfish runs in the browser in a Web Worker (lite-single WASM build).
 - LLM: Claude (Haiku 5.5 by default) via the Anthropic API, called only from
   server-side API routes (keeps the key secret; ANTHROPIC_API_KEY in .env.local). Core principle: code and Stockfish compute chess truth;
@@ -43,7 +44,10 @@ grounded in engine facts. Portfolio/resume project.
       drop in winning chances (Lichess thresholds 5/10/15), centipawn loss,
       hanging-piece heuristic, review card + list symbols. Analysis engine now
       evaluates every position once (PositionAnalyzer, newest first, by FEN).
-- [x] Look: "editorial minimal" (colour tokens in globals.css, Inter, stone board).
+- [x] Redesign: 3-column grid (.play in globals.css): CoachPanel | board |
+      BestMoves + MoveList + GameSettings; "lavender court" look (tokens in
+      globals.css, Card frame, Cinzel/Kalam/Inter, Fantasy pieces, MIT).
+      Light only. Analysis uses MultiPV 3 → "Your best moves" (candidates.ts).
 - [x] Phase 4: AI coach: /api/coach route (Zod-validated fact sheet → Claude
       Haiku 5.5, effort low, COACH_MODEL override) streamed as SSE; useCoach
       (your moves only, cached, AbortController); evaluations keep the PV line.
