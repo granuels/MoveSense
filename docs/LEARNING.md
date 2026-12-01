@@ -587,6 +587,42 @@ That's how "and why is that?" works. A new game starts a fresh chat.
 
 ---
 
+## Opponent name, visible settings, best moves as a dropdown
+
+### What changed
+- **The opponent is called "Sir Gambit"** on screen (player bar, status,
+  game-over banner, strength slider). It's still Stockfish underneath; the
+  name lives in one constant, `BOT_NAME` in `src/lib/bot.ts`.
+- **Settings are visible again** on tablets, laptops and monitors: a
+  **Game** card at the top of the right column with the strength slider,
+  White/Black, Guided play and AI coach. On phones there's no room, so the
+  same controls sit behind the **⚙ Settings** button next to the logo.
+- **"Your best moves" is a dropdown**, closed by default. The hint arrow
+  on the board only appears while it's open.
+
+### How "one set of controls, two ways to show them" works
+`GameSettings.tsx` has one `Controls` component and two wrappers:
+`GameSettingsCard` (always visible) and `GameSettingsButton` (pop-up).
+`page.tsx` renders BOTH; Tailwind classes decide which one you see:
+`hidden md:flex` on the card (hidden below 768px) and `md:hidden` on the
+button (hidden from 768px up). Both report changes to the same
+`changeSettings`, so they can never disagree.
+
+### Key decisions
+- **Why a name instead of "Stockfish"?** "Stockfish 1200" reads like a
+  settings value; a named opponent fits the medieval look and feels like a
+  person across the board. The code still says Stockfish where it means the
+  engine.
+- **Why collapse best moves?** Seeing the answer before thinking is a
+  crutch. You learn more by choosing a move yourself and reading the coach's
+  note afterwards; the dropdown is there when you want a hint.
+- **Why the arrow only while open?** An arrow on the board IS the answer;
+  hiding the list but keeping the arrow would defeat the point.
+- **`Card` learned to collapse:** pass `open` + `onToggle` and its heading
+  becomes a button with a ▾. Any card can reuse it later.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.

@@ -1,5 +1,5 @@
 /**
- * page.tsx — the home page ("/"): you vs Stockfish, with a coach.
+ * page.tsx — the home page ("/"): you vs Sir Gambit (Stockfish), with a coach.
  * It WIRES things together and holds almost no logic itself:
  *
  *   useChessGame    (the game: rules via chess.js)
@@ -13,8 +13,9 @@
  *   detectHabits + useHabits (repeated mistakes, remembered across games)
  *
  * LAYOUT: three columns on wide screens (the `.play` grid in globals.css):
- *   [ ♞ logo · ⚙ Settings ]
- *   [ The Coach + chat    ]   [ players + eval bar + board ]   [ Best moves · Moves · Habits ]
+ *   [ ♞ logo              ]
+ *   [ The Coach + chat    ]   [ players + eval bar + board ]   [ Game settings · Best moves ▾ · Moves · Habits ]
+ * On phones the Game card is replaced by a "⚙ Settings" button next to the logo.
  * No full-width header: the logo row sits at the top of a column, so the
  * board can use the whole height of the screen. Phones stack everything.
  *
@@ -29,7 +30,7 @@ import { ChessBoard } from "@/components/ChessBoard";
 import { CoachPanel, type RetryState } from "@/components/CoachPanel";
 import { EvalBar } from "@/components/EvalBar";
 import { GameOverBanner } from "@/components/GameOverBanner";
-import { GameSettings, type Settings } from "@/components/GameSettings";
+import { GameSettingsButton, GameSettingsCard, type Settings } from "@/components/GameSettings";
 import { HabitsCard } from "@/components/HabitsCard";
 import { MoveList } from "@/components/MoveList";
 import { PlayerBar } from "@/components/PlayerBar";
@@ -39,6 +40,7 @@ import { useChessGame } from "@/hooks/useChessGame";
 import { useCoach } from "@/hooks/useCoach";
 import { useGameAnalysis } from "@/hooks/useGameAnalysis";
 import { clearHabits, recordHabits, useHabits, type FoundHabit } from "@/hooks/useHabits";
+import { BOT_NAME } from "@/lib/bot";
 import { toCandidates } from "@/lib/chess/candidates";
 import type { MoveLabel } from "@/lib/chess/classify";
 import { describeStatus, type GameStatus } from "@/lib/chess/gameStatus";
@@ -68,6 +70,8 @@ export default function Home() {
   // Which "best move" the mouse is over, remembered WITH its position so it
   // can't point at a move from an earlier position.
   const [hovered, setHovered] = useState<{ fen: string; uci: string } | null>(null);
+  // "Your best moves" is a dropdown, closed by default (see BestMoves.tsx).
+  const [bestOpen, setBestOpen] = useState(false);
   // The final position whose game-over banner was closed ("Look at the board").
   const [bannerClosedAt, setBannerClosedAt] = useState<string | null>(null);
   // Rewind & Retry: the position you went back to, and the move you're retrying.
@@ -137,8 +141,9 @@ export default function Home() {
   );
   const optionsState = !settings.guided ? "off" : !playing ? "over" : !yourTurn ? "waiting" : candidates.length === 0 ? "loading" : "ready";
   const gameOver = gameOverInfo(game.status, you, settings.elo, game.history.length);
+  // The hint arrow only shows while the best-moves dropdown is open.
   const highlighted =
-    optionsState !== "ready" ? null : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
+    optionsState !== "ready" || !bestOpen ? null : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
 
   // ---- Ask the coach: build the fact sheet for a question ----
   const { evaluate } = analysis;
@@ -226,7 +231,7 @@ export default function Home() {
             <span aria-hidden>♞</span>
             <span className="sr-only">MoveSense</span>
           </h1>
-          <GameSettings settings={settings} onChange={changeSettings} />
+          <GameSettingsButton className="md:hidden" settings={settings} onChange={changeSettings} />
         </div>
 
         <CoachPanel
@@ -246,7 +251,7 @@ export default function Home() {
 
         <div className="flex flex-col gap-3 [grid-area:board]">
           <PlayerBar
-            name="Stockfish"
+            name={BOT_NAME}
             detail={String(settings.elo)}
             color={bot}
             captured={bot === "w" ? game.material.capturedByWhite : game.material.capturedByBlack}
@@ -283,10 +288,13 @@ export default function Home() {
         </div>
 
         <div className="flex flex-col gap-3 [grid-area:side]">
+          <GameSettingsCard className="hidden md:flex" settings={settings} onChange={changeSettings} />
           <BestMoves
             state={optionsState}
             candidates={candidates}
             highlighted={highlighted}
+            open={bestOpen}
+            onToggle={() => setBestOpen(!bestOpen)}
             onHover={(uci) => setHovered(uci ? { fen: game.fen, uci } : null)}
             onPlay={playOption}
             onTurnOn={() => changeSettings({ guided: true })}
@@ -307,9 +315,9 @@ export default function Home() {
 
 /** Status line from YOUR point of view. */
 function statusText(status: GameStatus, you: "w" | "b"): string {
-  if (status.kind === "checkmate") return status.winner === you ? "Checkmate — you win!" : "Checkmate — Stockfish wins";
+  if (status.kind === "checkmate") return status.winner === you ? "Checkmate — you win!" : `Checkmate — ${BOT_NAME} wins`;
   if (status.kind === "draw") return describeStatus(status);
-  if (status.turn !== you) return "Stockfish is thinking…";
+  if (status.turn !== you) return `${BOT_NAME} is thinking…`;
   return status.inCheck ? "Your move (in check!)" : "Your move";
 }
 
@@ -319,8 +327,8 @@ function gameOverInfo(status: GameStatus, you: "w" | "b", elo: number, plies: nu
   const inMoves = `in ${moves} move${moves === 1 ? "" : "s"}`;
   if (status.kind === "checkmate") {
     return status.winner === you
-      ? { outcome: "win" as const, detail: `You checkmated Stockfish (${elo}) ${inMoves}.` }
-      : { outcome: "loss" as const, detail: `Stockfish (${elo}) checkmated you ${inMoves}. Undo and try another way!` };
+      ? { outcome: "win" as const, detail: `You checkmated ${BOT_NAME} (${elo}) ${inMoves}.` }
+      : { outcome: "loss" as const, detail: `${BOT_NAME} (${elo}) checkmated you ${inMoves}. Undo and try another way!` };
   }
   if (status.kind === "draw") return { outcome: "draw" as const, detail: `${describeStatus(status)} after ${moves} moves.` };
   return null;

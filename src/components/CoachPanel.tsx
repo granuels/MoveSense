@@ -6,7 +6,7 @@
  * board. Your eyes go board → coach → board, like a teacher sitting next to you.
  *
  * WHAT IT SHOWS (all "dumb": everything arrives as props)
- *   - status ("Your move", "Stockfish is thinking…", the result),
+ *   - status ("Your move", "Sir Gambit is thinking…", the result),
  *   - your last move with its grade as a coloured "wax seal" that pops in,
  *   - the facts: what it cost, the better move, any piece left hanging,
  *     and a "↺ Retry this move" button after a mistake (Rewind & Retry),
@@ -159,7 +159,7 @@ function Facts({ review }: { review: MoveReview }) {
   return (
     <ul className="mt-2 space-y-1 text-sm text-muted">
       {review.label === "best" ? (
-        <li>Stockfish&apos;s top choice.</li>
+        <li>The best move on the board.</li>
       ) : (
         <li>
           {review.label === "good" ? "Solid" : `Cost about ${cost}`}

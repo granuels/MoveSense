@@ -13,7 +13,7 @@
  */
 type Props = {
   outcome: "win" | "loss" | "draw";
-  detail: string; // e.g. "You checkmated Stockfish (1600) in 63 moves."
+  detail: string; // e.g. "You checkmated Sir Gambit (1600) in 63 moves."
   onNewGame: () => void;
   onClose: () => void;
 };

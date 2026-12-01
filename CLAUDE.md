@@ -57,8 +57,9 @@ grounded in engine facts. Portfolio/resume project.
       what-if moves checked by Stockfish via whatif.ts + analyzer.evaluate),
       Rewind & Retry (button + clickable mistakes in MoveList), habit tracker
       (habits.ts, useHabits in localStorage, HabitsCard, habit in coach facts).
-      No header: logo + ⚙ Settings
-      popover in a `brand` grid area; responsive phone → 4K. stream.server.ts shared by both AI routes.
+      No header: logo in a `brand` grid area;
+      Game settings card (phones: ⚙ popover); best moves = collapsed dropdown;
+      bot shown as BOT_NAME "Sir Gambit" (lib/bot.ts); responsive phone → 4K. stream.server.ts shared by both AI routes.
 - [ ] Phase 6: Chess.com/Lichess/PGN importer, turning points, post-game report
 - [ ] Phase 7: Zod validation, 429 handling, TTFT/token metrics, tests, README,
       architecture diagram, deploy

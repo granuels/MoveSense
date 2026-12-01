@@ -1,13 +1,19 @@
 /**
- * BestMoves.tsx — "Your best moves": Stockfish's top 3 options on your turn.
+ * BestMoves.tsx — "Your best moves": the top 3 options on your turn,
+ * as a DROPDOWN (collapsed by default).
  *
  * WHY THIS EXISTS
- * Grading tells you what went wrong AFTER a move. To actually learn, you also
- * need to see the good options BEFORE you move, and the idea behind each:
- * so every option shows its score for you and the line Stockfish expects
- * after it ("then Nc6 Bb5").
+ * Grading tells you what went wrong AFTER a move. Sometimes you also want
+ * to see the good options BEFORE you move, and the idea behind each: every
+ * option shows its score for you and the moves expected after it
+ * ("then Nc6 Bb5").
  *
- * INTERACTION
+ * WHY COLLAPSED BY DEFAULT: seeing the answer before you've thought about
+ * it is a crutch; you learn more by choosing a move yourself and reading
+ * the coach's note afterwards. So the options (and their arrow on the
+ * board) only show when you open the panel, like peeking at a hint.
+ *
+ * INTERACTION (while open)
  * - Hover (or focus) an option → its arrow is drawn on the board.
  *   With nothing hovered, the board shows option I's arrow.
  * - Click an option → it's played, exactly as if you'd moved the piece.
@@ -23,6 +29,8 @@ type Props = {
   state: "off" | "waiting" | "over" | "loading" | "ready"; // guided play off / bot's turn / game over / analysing / options ready
   candidates: Candidate[];
   highlighted: string | null; // uci of the option whose arrow is shown
+  open: boolean;
+  onToggle: () => void;
   onHover: (uci: string | null) => void;
   onPlay: (uci: string) => void;
   onTurnOn: () => void;
@@ -30,9 +38,9 @@ type Props = {
 
 const ROMAN = ["I", "II", "III", "IV", "V"];
 
-export function BestMoves({ state, candidates, highlighted, onHover, onPlay, onTurnOn }: Props) {
+export function BestMoves({ state, candidates, highlighted, open, onToggle, onHover, onPlay, onTurnOn }: Props) {
   return (
-    <Card title="Your Best Moves">
+    <Card title="Your Best Moves" open={open} onToggle={onToggle}>
       <div className="px-4 pt-1 pb-3">
         {state === "off" && (
           <p className="px-1 text-sm text-muted">
@@ -44,7 +52,7 @@ export function BestMoves({ state, candidates, highlighted, onHover, onPlay, onT
         )}
         {state === "waiting" && <p className="px-1 text-sm text-muted italic">Your options appear when it&apos;s your turn.</p>}
         {state === "over" && <p className="px-1 text-sm text-muted italic">The game is over.</p>}
-        {state === "loading" && <p className="animate-pulse px-1 text-sm text-muted">Stockfish is weighing your options…</p>}
+        {state === "loading" && <p className="animate-pulse px-1 text-sm text-muted">Weighing your options…</p>}
         {state === "ready" && (
           <ol className="flex flex-col gap-1" onMouseLeave={() => onHover(null)}>
             {candidates.map((c) => (

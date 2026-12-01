@@ -77,7 +77,7 @@ export function MoveList({ history, labels, canRetry, onRetry, className = "" }:
         <span className="flex items-center gap-1.5 pl-2"><Dot color="w" /> White</span>
         <span className="flex items-center gap-1.5 pl-2"><Dot color="b" /> Black</span>
       </div>
-      <div className="relative min-h-32 flex-1">
+      <div className="relative min-h-16 flex-1">
         <div ref={listRef} className="max-h-64 overflow-y-auto px-4 pb-3 lg:absolute lg:inset-0 lg:max-h-none">
           {rows.length === 0 ? (
             <p className="px-2 py-1 text-sm text-muted">No moves yet.</p>
