@@ -8,15 +8,16 @@
  * option shows its score for you and the moves expected after it
  * ("then Nc6 Bb5").
  *
- * WHY COLLAPSED BY DEFAULT: seeing the answer before you've thought about
- * it is a crutch; you learn more by choosing a move yourself and reading
- * the coach's note afterwards. So the options (and their arrow on the
- * board) only show when you open the panel, like peeking at a hint.
- * The whole heading is the toggle; a round purple ▼ (▲ when open) at its
- * right end shows it's a dropdown.
+ * THE ARROW vs THE LIST
+ *   - The arrow on the board belongs to GUIDED PLAY: switch it on and the
+ *     best move is drawn on every one of your turns; off, no arrow.
+ *   - This panel is the optional detail behind the arrow (the top 3 moves,
+ *     their scores and what follows), collapsed by default to save space.
+ *     The whole heading is the toggle; a round purple ▼ (▲ when open) at
+ *     its right end shows it's a dropdown.
  *
  * INTERACTION (while open)
- * - Hover (or focus) an option → its arrow is drawn on the board.
+ * - Hover (or focus) an option → the arrow switches to that option.
  *   With nothing hovered, the board shows option I's arrow.
  * - Click an option → it's played, exactly as if you'd moved the piece.
  * Ranks use Roman numerals (I, II, III): the medieval touch.

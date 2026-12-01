@@ -616,8 +616,11 @@ button (hidden from 768px up). Both report changes to the same
 - **Why collapse best moves?** Seeing the answer before thinking is a
   crutch. You learn more by choosing a move yourself and reading the coach's
   note afterwards; the dropdown is there when you want a hint.
-- **Why the arrow only while open?** An arrow on the board IS the answer;
-  hiding the list but keeping the arrow would defeat the point.
+- **Update: the arrow follows Guided play, not the dropdown.** At first
+  the arrow showed only while the list was open, but then turning Guided
+  play on didn't visibly guide. Now Guided play on = the best-move arrow
+  on every one of your turns; off = none. The dropdown only hides the
+  list of options.
 - **Make the dropdown obvious, without extra lines.** The whole heading is
   the toggle, and a filled purple circle with ▼ (▲ when open) at its right
   end says "this opens". `Card` gained `action` (the sign) and

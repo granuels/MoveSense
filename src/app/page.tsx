@@ -144,9 +144,12 @@ export default function Home() {
   const optionsState = !settings.guided ? "off" : !playing ? "over" : !yourTurn ? "waiting" : candidates.length === 0 ? "loading" : "ready";
   const gameOver = gameOverInfo(game.status, you, settings.elo, game.history.length);
   const gameOverText = gameOver ? cleanLabel(gameOver.detail, 80) : null; // the server only accepts clean labels
-  // The hint arrow only shows while the best-moves dropdown is open.
+  // The hint arrow follows the Guided play switch (optionsState is "off"
+  // when it's off): on = Stockfish's best move is drawn on your turn, whether
+  // or not the "Your best moves" list is open. Hovering a listed option
+  // swaps the arrow to that option.
   const highlighted =
-    optionsState !== "ready" || !bestOpen ? null : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
+    optionsState !== "ready" ? null : (candidates.find((c) => hovered?.fen === game.fen && c.uci === hovered.uci) ?? candidates[0]).uci;
 
   // ---- Ask the coach: build the fact sheet for a question ----
   const { evaluate } = analysis;
