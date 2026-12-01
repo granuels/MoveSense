@@ -618,8 +618,10 @@ button (hidden from 768px up). Both report changes to the same
   note afterwards; the dropdown is there when you want a hint.
 - **Why the arrow only while open?** An arrow on the board IS the answer;
   hiding the list but keeping the arrow would defeat the point.
-- **`Card` learned to collapse:** pass `open` + `onToggle` and its heading
-  becomes a button with a ▾. Any card can reuse it later.
+- **Make the dropdown obvious.** A tiny ▾ next to a title doesn't look
+  clickable, so the closed card shows a full-width dashed button, "Show my
+  best moves ▾", and the open card has a round ▲ button in its heading to
+  hide it. `Card` gained an optional `action` slot for that button.
 
 ---
 

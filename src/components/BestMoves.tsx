@@ -12,6 +12,8 @@
  * it is a crutch; you learn more by choosing a move yourself and reading
  * the coach's note afterwards. So the options (and their arrow on the
  * board) only show when you open the panel, like peeking at a hint.
+ * Closed, the card shows one clear button, "Show my best moves ▾";
+ * open, a small round ▲ button in the heading hides it again.
  *
  * INTERACTION (while open)
  * - Hover (or focus) an option → its arrow is drawn on the board.
@@ -40,9 +42,34 @@ const ROMAN = ["I", "II", "III", "IV", "V"];
 
 export function BestMoves({ state, candidates, highlighted, open, onToggle, onHover, onPlay, onTurnOn }: Props) {
   return (
-    <Card title="Your Best Moves" open={open} onToggle={onToggle}>
+    <Card
+      title="Your Best Moves"
+      action={
+        open && (
+          <button
+            onClick={onToggle}
+            aria-expanded
+            aria-label="Hide best moves"
+            title="Hide"
+            className="grid size-6 shrink-0 place-items-center rounded-full border border-gilt/60 bg-card text-[10px] text-accent transition hover:bg-wash"
+          >
+            ▲
+          </button>
+        )
+      }
+    >
       <div className="px-4 pt-1 pb-3">
-        {state === "off" && (
+        {/* Closed: one obvious button. Open: the options below. */}
+        {!open && (
+          <button
+            onClick={onToggle}
+            aria-expanded={false}
+            className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-gilt/60 bg-wash/60 px-3 py-1.5 text-sm font-semibold text-accent transition hover:border-accent/60 hover:bg-wash"
+          >
+            Show my best moves <span aria-hidden>▾</span>
+          </button>
+        )}
+        {open && state === "off" && (
           <p className="px-1 text-sm text-muted">
             Guided play is off.{" "}
             <button onClick={onTurnOn} className="font-semibold text-accent underline-offset-2 hover:underline">
@@ -50,10 +77,10 @@ export function BestMoves({ state, candidates, highlighted, open, onToggle, onHo
             </button>
           </p>
         )}
-        {state === "waiting" && <p className="px-1 text-sm text-muted italic">Your options appear when it&apos;s your turn.</p>}
-        {state === "over" && <p className="px-1 text-sm text-muted italic">The game is over.</p>}
-        {state === "loading" && <p className="animate-pulse px-1 text-sm text-muted">Weighing your options…</p>}
-        {state === "ready" && (
+        {open && state === "waiting" && <p className="px-1 text-sm text-muted italic">Your options appear when it&apos;s your turn.</p>}
+        {open && state === "over" && <p className="px-1 text-sm text-muted italic">The game is over.</p>}
+        {open && state === "loading" && <p className="animate-pulse px-1 text-sm text-muted">Weighing your options…</p>}
+        {open && state === "ready" && (
           <ol className="flex flex-col gap-1" onMouseLeave={() => onHover(null)}>
             {candidates.map((c) => (
               <li key={c.uci}>
