@@ -38,6 +38,8 @@ export const ChatRequestSchema = z.object({
     whatIfs: z.array(WhatIfFactSchema).max(2),
     habits: z.array(z.object({ title: z.string().max(80), times: z.number().int().min(1).max(10000) })).max(4),
     gameOver: z.string().max(80).nullable(),
+    // Review page only: the game's turning points, written by code (reviewSummaryText).
+    review: z.string().max(900).nullable().optional(),
   }),
 });
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
@@ -83,6 +85,7 @@ export function buildChatContext(c: ChatRequest["context"]): string {
     lines.push(`Player's best moves right now: ${c.options.map((o) => `${o.san} (${o.score}, then ${o.line.slice(1).join(" ") || "…"})`).join("; ")}`);
   }
   for (const w of c.whatIfs) lines.push(`What if ${whatIfLine(w)}`);
+  if (c.review) lines.push(c.review);
   if (c.habits.length > 0) lines.push(`Habits seen in the player's games: ${c.habits.map((h) => `${h.title} (${h.times}×)`).join("; ")}`);
   return `Fact sheet:\n${lines.map((l) => `- ${l}`).join("\n")}`;
 }

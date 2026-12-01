@@ -100,10 +100,17 @@ body {
     --board: min(calc(100vw - 5.5rem), 40rem);
   }
 }
+/* Review page, phones, no game loaded yet: the import panel comes before the
+   (empty) board. Only below 768px, so the wider layouts are untouched. */
+@media (max-width: 767px) {
+  .play.coach-first {
+    grid-template-areas: "brand" "coach" "board" "side";
+  }
+}
 @media (min-width: 768px) {
   .play {
     --side: 18rem;
-    --board: min(calc(100vw - var(--side) - 8.5rem), calc(100dvh - 9.5rem), 52rem);
+    --board: min(calc(100vw - var(--side) - 8.5rem), calc(100dvh - 9.5rem - var(--below-board, 0rem)), 52rem);
     gap: 1rem 1.75rem;
     grid-template-columns: auto var(--side);
     grid-template-rows: auto auto 1fr;
@@ -114,7 +121,7 @@ body {
 @media (min-width: 1100px) {
   .play {
     --side: 17rem;
-    --board: min(calc(100vw - 2 * var(--side) - 10.5rem), calc(100dvh - 9.5rem), 80rem);
+    --board: min(calc(100vw - 2 * var(--side) - 10.5rem), calc(100dvh - 9.5rem - var(--below-board, 0rem)), 80rem);
     grid-template-columns: var(--side) auto var(--side);
     grid-template-rows: auto 1fr;
     grid-template-areas: "brand board side" "coach board side";
@@ -125,6 +132,11 @@ body {
   .play {
     --side: 21rem;
   }
+}
+/* Review page: the ◀ ▶ stepper sits under the board, so the board leaves
+   room for it (used in the --board height limits above). */
+.play-review {
+  --below-board: 2.75rem;
 }
 /* Big monitors (1440p, 4K): wider side columns, so the board (up to 80rem)
    and both columns fill the screen instead of floating in empty space. */

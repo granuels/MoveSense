@@ -1,16 +1,19 @@
 // Tests for PositionAnalyzer's to-do-list logic, using a FAKE engine
 // (a real Stockfish needs a browser Web Worker).
 import { describe, expect, it } from "vitest";
-import { PositionAnalyzer, type Evaluation } from "./PositionAnalyzer";
+import { ANALYSIS_GO, PositionAnalyzer, REVIEW_GO, type Evaluation } from "./PositionAnalyzer";
 import type { SearchRequest } from "./StockfishEngine";
 
 /** A pretend engine: reports one live line, then "finishes" with a best move. */
 function fakeEngine() {
   const searched: string[] = [];
+  const goes: string[] = [];
   return {
     searched,
+    goes,
     async search(req: SearchRequest) {
       searched.push(req.fen);
+      goes.push(req.go);
       const line = { depth: 16, multipv: 1, score: { type: "cp" as const, value: req.fen.length }, pv: [`move-${req.fen}`] };
       req.onInfo?.(line);
       await Promise.resolve(); // let other code run, like a real engine would
@@ -65,5 +68,15 @@ describe("PositionAnalyzer", () => {
     analyzer.want(["Y"]);
     await settle();
     expect(engine.searched).toEqual(["C", "X"]);
+  });
+
+  it("searches with the given time limit (quicker REVIEW_GO for reviews)", async () => {
+    const play = fakeEngine();
+    new PositionAnalyzer(play, () => {}).want(["A"]);
+    const review = fakeEngine();
+    new PositionAnalyzer(review, () => {}, REVIEW_GO).want(["A"]);
+    await settle();
+    expect(play.goes).toEqual([ANALYSIS_GO]);
+    expect(review.goes).toEqual([REVIEW_GO]);
   });
 });

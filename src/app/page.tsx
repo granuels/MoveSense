@@ -26,6 +26,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BestMoves } from "@/components/BestMoves";
+import { BrandNav } from "@/components/BrandNav";
 import { ChessBoard } from "@/components/ChessBoard";
 import { CoachPanel, type RetryState } from "@/components/CoachPanel";
 import { EvalBar } from "@/components/EvalBar";
@@ -225,14 +226,10 @@ export default function Home() {
   return (
     <main className="mx-auto w-full max-w-[170rem] px-4 py-4 sm:px-6 sm:py-5">
       <div className="play">
-        {/* Brand row: the logo + the settings button (no full-width header). */}
-        <div className="relative z-20 flex items-center justify-between gap-3 [grid-area:brand]">
-          <h1 title="MoveSense" className="grid size-10 place-items-center rounded-full border border-gilt/60 bg-card text-2xl text-accent shadow-sm">
-            <span aria-hidden>♞</span>
-            <span className="sr-only">MoveSense</span>
-          </h1>
+        {/* Brand row: logo + Play/Review tabs (+ the settings button on phones). */}
+        <BrandNav>
           <GameSettingsButton className="md:hidden" settings={settings} onChange={changeSettings} />
-        </div>
+        </BrandNav>
 
         <CoachPanel
           className="[grid-area:coach]"

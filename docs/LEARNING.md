@@ -625,6 +625,94 @@ button (hidden from 768px up). Both report changes to the same
 
 ---
 
+## Phase 6 — Review your real games (import, turning points, report)
+
+### What it does
+A second page, **/review** (the "Review" tab next to "Play"):
+1. **Bring a game**: type your **Lichess** or **Chess.com** username and
+   pick one of your 10 latest games, or **paste a PGN** from anywhere.
+2. **Every move is graded** by Stockfish (same grades as the Play page),
+   with a progress bar. A 54-move game takes about a minute.
+3. **Who Was Winning**: a graph of White's winning chances over the game.
+   Cliffs are big mistakes; turning points get red/orange dots. Hover for
+   details, click to jump there.
+4. **Summary**: accuracy (0–100) and grade counts for you and your
+   opponent, and the **turning points** (the 2–4 moves that swung the game,
+   by either side), each clickable.
+5. **Game Report**: the coach's three-paragraph write-up: how it went, the
+   moment that mattered most, and one thing to practise.
+6. **Ask the coach** about whatever position is on the board; it also knows
+   the turning points ("What was my biggest mistake?").
+7. Step through with ◀ ▶, the arrow keys, the move list, the turning points
+   or the graph.
+
+### Data flow (step by step)
+1. `ImportPanel` → `GET /api/import?source=lichess&user=…` → our server
+   fetches the site's public API → `sources.ts` turns either site's format
+   into one `GameSummary` list → back to the browser.
+2. You click a game → `loadPgn` (`pgn.ts`) uses chess.js to replay the PGN
+   into the SAME shape a Play-page game has (moves with before/after
+   positions). That's why everything downstream could be reused.
+3. `useGameAnalysis(positions, { go: REVIEW_GO, focus })` analyses every
+   position: the one on the board first, then in game order.
+4. `reviewGame` grades each move (unchanged from Phase 3).
+5. When all are graded: `gameSummary.ts` → accuracy, counts, turning
+   points, graph data; `report.ts` → the fact sheet → `useReport` →
+   `POST /api/report` → Claude streams the report.
+
+### Files
+| File | Job |
+|---|---|
+| `lib/import/pgn.ts` | PGN → moves + positions + tidy header info (tested) |
+| `lib/import/sources.ts` | Lichess / Chess.com responses → one `GameSummary` shape, username check (tested) |
+| `app/api/import/route.ts` | Fetches a player's recent games from either site |
+| `lib/chess/gameSummary.ts` | Accuracy, grade counts, turning points, graph data (tested) |
+| `lib/coach/report.ts` | Report fact sheet (Zod), prompt, chat summary line (tested) |
+| `app/api/report/route.ts` | Streams the report (same recipe as /api/coach) |
+| `app/review/page.tsx` | The review page: wires it all together |
+| `app/review/layout.tsx` | Only gives the page its browser-tab title |
+| `components/ImportPanel.tsx` | Lichess / Chess.com / PGN tabs, game list |
+| `components/AdvantageGraph.tsx` | "Who was winning" graph |
+| `components/ReviewSummary.tsx` | Accuracy table + turning points |
+| `components/ReviewCoach.tsx` | Report + current move + chat |
+| `components/BrandNav.tsx` | Logo + Play / Review tabs (both pages) |
+| changed: `PositionAnalyzer` / `useGameAnalysis` | A speed setting (`REVIEW_GO`) and a "focus" position |
+| changed: `useCoach.ts` | Shared `useStreamedNote`; `useReport` reuses it |
+| changed: `MoveList.tsx` | Review mode: every move clickable, selected one highlighted |
+| changed: `chat.ts` | Optional `review` line (turning points) in the chat facts |
+
+### Key decisions
+- **No MCP needed.** Lichess and Chess.com have free public APIs that
+  answer a plain web request; MCP is for giving an AI tools, and here our
+  own code fetches the games.
+- **Fetch through our server** (not straight from the browser): one tidy
+  format, usernames checked before they go into a URL, friendly errors
+  ("No Lichess player called …"), and one place to add caching later.
+- **PGN as the common language.** Both sites (and every other) export
+  PGN, so everything becomes PGN → `loadPgn` → the same moves/positions as
+  a Play game. The grading, coach and chat code didn't need to change.
+- **Quicker analysis for reviews** (0.6 s instead of 1.5 s a position):
+  a whole game must be ready in about a minute; depth 14 is still far
+  deeper than beginner mistakes need.
+- **The report waits for every move.** A report from half a game would
+  miss the turning points; the progress bar shows how long is left.
+- **Turning points from BOTH sides.** An opponent's blunder you didn't
+  punish is a lesson too.
+- **Accuracy uses Lichess's published formula** on the same "winning
+  chances lost" number our grades use, so the numbers agree.
+- **Telling Claude exactly what numbers mean.** The first report read
+  "40% accuracy" as "40% of your moves were best", and the chat took
+  "Hikaru won by resignation" to mean the opponent resigned. Fixes: the
+  facts now say "accuracy score 40 out of 100 (not the share of best
+  moves)", and the result is written from the player's side with their
+  name. Lesson: the LLM only explains, but WE must phrase the facts so
+  they can't be misread.
+- **Imported games don't feed the habit tracker.** You could import the
+  same game twice and count it twice; the report still lists the habits
+  that game showed.
+
+---
+
 ## Glossary
 - **FEN** — one line of text describing a full position, e.g.
   `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1`.
@@ -694,3 +782,13 @@ button (hidden from 768px up). Both report changes to the same
   it's on (phone, tablet, laptop, monitor) instead of separate versions.
 - **Media query** — a CSS rule that only applies above/below a screen
   width, e.g. `@media (min-width: 1100px)`.
+- **PGN** — Portable Game Notation: the plain-text format every chess site
+  uses to export a game (headers like `[White "…"]`, then the moves).
+- **Public API** — a website's URLs meant for programs rather than people;
+  they return data (JSON) instead of pages.
+- **NDJSON** — "newline-delimited JSON": one JSON object per line (Lichess
+  sends one game per line).
+- **Turning point** — a move that swung the game: a mistake or blunder
+  that gave away many winning chances.
+- **Accuracy** — 0–100, how close a player's moves were to the best ones
+  on average (not the share of best moves).

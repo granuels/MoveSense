@@ -60,7 +60,11 @@ grounded in engine facts. Portfolio/resume project.
       No header: logo in a `brand` grid area;
       Game settings card (phones: ⚙ popover); best moves = collapsed dropdown;
       bot shown as BOT_NAME "Sir Gambit" (lib/bot.ts); responsive phone → 4K. stream.server.ts shared by both AI routes.
-- [ ] Phase 6: Chess.com/Lichess/PGN importer, turning points, post-game report
+- [x] Phase 6: /review page. Import from Lichess / Chess.com (/api/import,
+      sources.ts) or pasted PGN (pgn.ts); analysis with REVIEW_GO + focus;
+      gameSummary.ts (Lichess accuracy formula, turning points, graph data);
+      /api/report (report.ts) streamed via useReport; AdvantageGraph,
+      ReviewSummary, ReviewCoach (chat gets turning points); BrandNav tabs.
 - [ ] Phase 7: Zod validation, 429 handling, TTFT/token metrics, tests, README,
       architecture diagram, deploy
 

@@ -20,7 +20,9 @@
  * deeper than beginner mistakes need.)
  *
  * Each search is capped ("go depth 16 movetime 1500": stop at depth 16 or
- * after 1.5 s, whichever comes first) so the list keeps moving. A position
+ * after 1.5 s, whichever comes first) so the list keeps moving. Reviewing an
+ * imported game uses REVIEW_GO instead (about 0.6 s a position): a whole
+ * game has ~80 positions, and a review should be ready in under a minute. A position
  * is never cut short just because a new move was played: its result is
  * needed for grading.
  *
@@ -57,6 +59,7 @@ export type Evaluation = {
 type Engine = { search(req: SearchRequest): Promise<SearchResult> };
 
 export const ANALYSIS_GO = "go depth 16 movetime 1500";
+export const REVIEW_GO = "go depth 14 movetime 600";
 const PV_LENGTH = 6; // keep the first 6 half-moves of each line: enough to explain an idea
 export const LINES = 3; // how many candidate moves Stockfish reports per position
 
@@ -74,6 +77,8 @@ export class PositionAnalyzer {
     private engine: Engine,
     /** Called with a fresh copy of all results whenever one changes. */
     private onUpdate: (results: ReadonlyMap<string, Evaluation>) => void,
+    /** How long to search each position (ANALYSIS_GO while playing, REVIEW_GO for reviews). */
+    private go: string = ANALYSIS_GO,
   ) {}
 
   /** Replace the to-do list (most important position first) and start working. */
@@ -112,7 +117,7 @@ export class PositionAnalyzer {
       const latest = new Map<number, InfoLine>(); // newest line per rank (1, 2, 3)
       const result = await this.engine.search({
         fen,
-        go: ANALYSIS_GO,
+        go: this.go,
         options: { MultiPV: LINES },
         onInfo: (info) => {
           latest.set(info.multipv, info);

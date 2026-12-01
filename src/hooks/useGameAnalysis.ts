@@ -12,6 +12,11 @@
  *     previous one beats the bar jumping back to "equal"),
  *   - bestMove: Stockfish's top move in the CURRENT position (the arrow).
  *
+ * OPTIONS (used by the review page)
+ *   go    – search time per position (REVIEW_GO is quicker than the default).
+ *   focus – a position to analyse FIRST (the one you're looking at); the
+ *           rest follow in game order, so the review fills in from move 1.
+ *
  * WHY ITS OWN ENGINE (unchanged from Phase 2)
  * The opponent's engine is weakened at low ratings; analysis must be full
  * strength. Two workers also let both think at the same time.
@@ -23,8 +28,10 @@ import { PositionAnalyzer, type Evaluation } from "@/lib/engine/PositionAnalyzer
 import { toWhitePov } from "@/lib/engine/uci";
 import { useEngine } from "./useEngine";
 
+type Options = { go?: string; focus?: string };
+
 /** `positions`: every position of the game, starting position first, current last. */
-export function useGameAnalysis(positions: string[]) {
+export function useGameAnalysis(positions: string[], { go, focus }: Options = {}) {
   const engineRef = useEngine();
   const analyzerRef = useRef<PositionAnalyzer | null>(null);
   const [evaluations, setEvaluations] = useState<ReadonlyMap<string, Evaluation>>(() => new Map());
@@ -33,18 +40,19 @@ export function useGameAnalysis(positions: string[]) {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const analyzer = new PositionAnalyzer(engine, setEvaluations);
+    const analyzer = new PositionAnalyzer(engine, setEvaluations, go);
     analyzerRef.current = analyzer;
     return () => {
       analyzer.dispose();
       analyzerRef.current = null;
     };
-  }, [engineRef]);
+  }, [engineRef, go]);
 
-  // New move / undo / new game → new to-do list, newest position first.
+  // New move / undo / new game → new to-do list: newest position first
+  // while playing; with a focus, that position first, then game order.
   useEffect(() => {
-    analyzerRef.current?.want([...positions].reverse());
-  }, [positions]);
+    analyzerRef.current?.want(focus ? [focus, ...positions] : [...positions].reverse());
+  }, [positions, focus]);
 
   // On-demand check of any position (used by the chat's "what if" moves).
   const evaluate = useCallback((fen: string): Promise<Evaluation> => {

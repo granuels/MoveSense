@@ -22,12 +22,17 @@
  * when a dependency is a NEW object, even with identical contents; that would
  * cancel and restart the stream constantly. A JSON string with the same
  * contents is equal (===), so the effect only re-runs when a fact really changes.
+ *
+ * REUSED FOR THE POST-GAME REPORT: the streaming/caching/cancelling logic is
+ * `useStreamedNote(url, body, enabled)`; useCoach is that hook pointed at
+ * /api/coach, and useReport (in this file) points it at /api/report.
  */
 "use client";
 
 import { useEffect, useState } from "react";
-import { streamCoach, type CoachStats } from "@/lib/coach/client";
+import { streamFromApi, type CoachStats } from "@/lib/coach/client";
 import type { CoachFacts } from "@/lib/coach/facts";
+import type { ReportFacts } from "@/lib/coach/report";
 
 export type CoachNote = {
   status: "streaming" | "done" | "error";
@@ -36,9 +41,20 @@ export type CoachNote = {
   stats?: CoachStats | null;
 };
 
+/** The coach's note on one move (/api/coach). */
 export function useCoach(facts: CoachFacts | null, enabled: boolean) {
+  return useStreamedNote("/api/coach", facts, enabled);
+}
+
+/** The post-game report (/api/report). */
+export function useReport(facts: ReportFacts | null, enabled: boolean) {
+  return useStreamedNote("/api/report", facts, enabled);
+}
+
+/** POST `body` to a streaming route; returns the note as it streams in (cached by body). */
+function useStreamedNote(url: string, body: object | null, enabled: boolean) {
   const [notes, setNotes] = useState<ReadonlyMap<string, CoachNote>>(() => new Map());
-  const factsJson = facts ? JSON.stringify(facts) : null;
+  const factsJson = body ? JSON.stringify(body) : null;
   const key = factsJson; // identical facts = same move = same explanation
   const existing = key ? notes.get(key) : undefined;
   const alreadyDone = existing?.status === "done";
@@ -48,7 +64,7 @@ export function useCoach(facts: CoachFacts | null, enabled: boolean) {
     const controller = new AbortController();
     const update = (note: CoachNote) => setNotes((prev) => new Map(prev).set(factsJson, note));
 
-    streamCoach(JSON.parse(factsJson) as CoachFacts, {
+    streamFromApi(url, JSON.parse(factsJson), {
       signal: controller.signal,
       onText: (text) => update({ status: "streaming", text }),
     })
@@ -62,7 +78,7 @@ export function useCoach(facts: CoachFacts | null, enabled: boolean) {
       });
 
     return () => controller.abort();
-  }, [factsJson, enabled, alreadyDone]);
+  }, [url, factsJson, enabled, alreadyDone]);
 
   if (!enabled || !key) return null;
   return existing ?? { status: "streaming" as const, text: "" };

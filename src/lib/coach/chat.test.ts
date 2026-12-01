@@ -1,6 +1,6 @@
 // Tests for chat.ts: the request contract and the prompt built from it.
 import { describe, expect, it } from "vitest";
-import { buildChatMessages, CHAT_SYSTEM, ChatRequestSchema, formatMoveList, type ChatRequest } from "./chat";
+import { buildChatContext, buildChatMessages, CHAT_SYSTEM, ChatRequestSchema, formatMoveList, type ChatRequest } from "./chat";
 
 const request: ChatRequest = {
   question: "why not Nf3?",
@@ -83,5 +83,16 @@ describe("buildChatMessages", () => {
 
   it("tells Claude to stick to the facts", () => {
     expect(CHAT_SYSTEM).toMatch(/Never invent moves/);
+  });
+});
+
+describe("review context", () => {
+  it("adds the game's turning points when given (review page)", () => {
+    const req = ChatRequestSchema.parse({
+      question: "What was my biggest mistake?",
+      history: [],
+      context: { you: "w", moves: "1. e4", lastMove: null, options: [], whatIfs: [], habits: [], gameOver: null, review: "Turning points of the game: move 12, you played Nf3?? (a blunder)" },
+    });
+    expect(buildChatContext(req.context)).toContain("- Turning points of the game: move 12");
   });
 });

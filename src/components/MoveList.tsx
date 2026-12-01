@@ -7,6 +7,10 @@
  * (with a ↺). Clicking one takes the game back to just before it, so you can
  * try a better move there.
  *
+ * REVIEW MODE (the /review page): pass `current` + `onSelect` and EVERY
+ * move becomes a button that jumps the board to it; the selected move is
+ * highlighted (instead of the newest) and kept in view.
+ *
  * HOW IT FITS THE COLUMN (wide screens)
  * The list sits in an `absolute inset-0` layer inside a flex-1 box. Absolute
  * content doesn't make its parent taller, so a long game scrolls INSIDE the
@@ -25,6 +29,8 @@ type Props = {
   labels: (MoveLabel | null)[]; // grade of each move (null = not graded yet)
   canRetry?: (index: number) => boolean; // is this one of YOUR mistakes?
   onRetry?: (index: number) => void; // go back to just before move `index`
+  current?: number; // review mode: the selected move's index (-1 = start position)
+  onSelect?: (index: number) => void; // review mode: show the position after move `index`
   className?: string;
 };
 
@@ -32,15 +38,25 @@ const Dot = ({ color }: { color: "w" | "b" }) => (
   <span className={`size-2.5 shrink-0 rounded-full ring-1 ring-muted/60 ${color === "w" ? "bg-white" : "bg-[#1c1730]"}`} />
 );
 
-export function MoveList({ history, labels, canRetry, onRetry, className = "" }: Props) {
+export function MoveList({ history, labels, canRetry, onRetry, current, onSelect, className = "" }: Props) {
   const rows: { num: number; white: string; black?: string }[] = [];
   for (let i = 0; i < history.length; i += 2) rows.push({ num: i / 2 + 1, white: history[i], black: history[i + 1] });
-  const latest = history.length - 1;
+  const highlighted = current ?? history.length - 1;
 
   const listRef = useRef<HTMLDivElement>(null);
+  // Keep the highlighted move in view (the newest while playing).
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [history.length]);
+    const list = listRef.current;
+    if (!list) return;
+    if (current === undefined) list.scrollTo({ top: list.scrollHeight });
+    else {
+      // Scroll only the LIST (scrollIntoView could also scroll the page).
+      const cell = list.querySelector("[data-current]")?.getBoundingClientRect();
+      const box = list.getBoundingClientRect();
+      if (cell && cell.top < box.top) list.scrollTop += cell.top - box.top - 8;
+      else if (cell && cell.bottom > box.bottom) list.scrollTop += cell.bottom - box.bottom + 8;
+    }
+  }, [history.length, current]);
 
   const cell = (san: string | undefined, index: number) => {
     const label = labels[index];
@@ -54,7 +70,20 @@ export function MoveList({ history, labels, canRetry, onRetry, className = "" }:
         )}
       </>
     );
-    const base = `justify-self-start rounded px-2 py-0.5 ${index === latest ? "bg-gilt/20 font-bold" : ""}`;
+    const isCurrent = index === highlighted;
+    const base = `justify-self-start rounded px-2 py-0.5 ${isCurrent ? "bg-gilt/20 font-bold" : ""}`;
+    if (san && onSelect) {
+      return (
+        <button
+          onClick={() => onSelect(index)}
+          data-current={isCurrent || undefined}
+          aria-current={isCurrent || undefined}
+          className={`${base} text-left transition hover:bg-accent/10`}
+        >
+          {content}
+        </button>
+      );
+    }
     if (san && onRetry && canRetry?.(index)) {
       return (
         <button
