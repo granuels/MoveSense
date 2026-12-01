@@ -103,12 +103,14 @@ export default function Home() {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-6">
       <div className="flex flex-col gap-5 [--board:calc(100vw-4.25rem)] md:[--board:min(calc(100vw-28.5rem),calc(100dvh-12rem),56rem)]">
-        <header className="flex items-baseline justify-between">
-          <h1 className="text-xl font-semibold tracking-tight">MoveSense</h1>
-          <p className="hidden text-sm text-zinc-500 sm:block">AI chess coach, grounded in Stockfish</p>
+        <header className="flex items-baseline justify-between border-b border-rule pb-3">
+          <h1 className="text-xl font-bold tracking-tight">MoveSense</h1>
+          <p className="hidden text-[11px] font-medium uppercase tracking-[0.14em] text-muted sm:block">
+            AI chess coach · grounded in Stockfish
+          </p>
         </header>
 
-        <div className="flex flex-col gap-6 md:flex-row">
+        <div className="flex flex-col md:flex-row md:gap-8">
           <div className="flex flex-col gap-2">
             {bars.bot}
             <div className="flex gap-2">

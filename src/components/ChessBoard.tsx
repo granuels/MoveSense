@@ -90,10 +90,10 @@ export function ChessBoard({
   for (const t of targets) add(t.to, t.capture ? theme.highlight.capture : theme.highlight.target);
 
   return (
-    // The frame (rounded corners + shadow) goes on a wrapper div rather than the
+    // The frame (a flat edge, no shadow: the "editorial" look) goes on a wrapper div rather than the
     // library's boardStyle option: setting boardStyle REPLACES the library's
     // grid layout, so we'd have to copy its internals.
-    <div className="overflow-hidden rounded-md shadow-2xl ring-1 ring-black/10">
+    <div className="overflow-hidden rounded-sm">
       <Chessboard
         options={{
           position: fen,

@@ -27,10 +27,10 @@
 import type { CSSProperties } from "react";
 import type { PieceRenderObject } from "react-chessboard";
 
-// Walnut: warm wood tones that suit the wooden-looking pieces.
-// (Runner-up if you want a cooler look: light "#DEE3E8", dark "#7E93A6".)
-const LIGHT = "#E8D9C0";
-const DARK = "#A47B57";
+// Stone: quiet warm greys that match the black-and-white "editorial" page,
+// so the pieces stand out instead of the board.
+const LIGHT = "#E9E4DA";
+const DARK = "#8A8478";
 
 const PIECE_CODES = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"];
 
@@ -51,8 +51,8 @@ export const lightSquareStyle: CSSProperties = { backgroundColor: LIGHT };
 export const darkSquareStyle: CSSProperties = { backgroundColor: DARK };
 
 // Coordinates (a–h, 1–8) use the OPPOSITE square's colour so they stay readable.
-export const lightSquareNotationStyle: CSSProperties = { color: DARK, fontWeight: 600 };
-export const darkSquareNotationStyle: CSSProperties = { color: LIGHT, fontWeight: 600 };
+export const lightSquareNotationStyle: CSSProperties = { color: DARK, fontWeight: 500 };
+export const darkSquareNotationStyle: CSSProperties = { color: LIGHT, fontWeight: 500 };
 
 // Soft glow on the square a dragged piece is hovering over (the default is a thin black line).
 export const dropSquareStyle: CSSProperties = { boxShadow: "inset 0 0 0 4px rgba(255, 255, 255, 0.55)" };
@@ -61,8 +61,9 @@ export const dropSquareStyle: CSSProperties = { boxShadow: "inset 0 0 0 4px rgba
 // Tints use backgroundColor and markers use backgroundImage, so a square can
 // show both at once (e.g. a capture ring on the square the opponent just moved to).
 export const highlight = {
-  lastMove: { backgroundColor: "rgba(255, 214, 79, 0.42)" },
-  selected: { backgroundColor: "rgba(255, 214, 79, 0.62)" },
+  // The page's one accent colour (blue), faint: "this just moved" / "this is picked up".
+  lastMove: { backgroundColor: "rgba(47, 91, 234, 0.22)" },
+  selected: { backgroundColor: "rgba(47, 91, 234, 0.4)" },
   // Small dark dot in the middle: "you can move here".
   target: { backgroundImage: "radial-gradient(circle, rgba(20, 20, 20, 0.28) 17%, transparent 19%)", cursor: "pointer" },
   // Ring around the edge: "you can capture here" (a dot would hide under the piece).
@@ -72,7 +73,7 @@ export const highlight = {
 } satisfies Record<string, CSSProperties>;
 
 // Colour of the engine's best-move arrow.
-export const bestMoveArrowColor = "rgba(56, 152, 236, 0.8)";
+export const bestMoveArrowColor = "rgba(47, 91, 234, 0.75)";
 
 // The default scales a dragged piece to 120%; 110% feels less jumpy.
 export const draggingPieceStyle: CSSProperties = { transform: "scale(1.1)" };

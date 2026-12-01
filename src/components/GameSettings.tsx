@@ -20,11 +20,11 @@ type Props = {
   onChange: (changes: Partial<Settings>) => void;
 };
 
-const label = "text-xs font-medium uppercase tracking-wider text-zinc-500";
+const label = "text-[11px] font-medium uppercase tracking-[0.14em] text-muted";
 
 export function GameSettings({ settings, onChange }: Props) {
   return (
-    <div className="flex flex-col gap-4 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+    <div className="flex flex-col gap-4 border-b border-rule px-6 py-4">
       {/* Strength */}
       <label className="flex flex-col gap-2">
         <span className="flex items-baseline justify-between">
@@ -38,22 +38,20 @@ export function GameSettings({ settings, onChange }: Props) {
           step={100}
           value={settings.elo}
           onChange={(e) => onChange({ elo: Number(e.target.value) })}
-          className="accent-amber-500"
+          className="accent-accent"
         />
       </label>
 
       {/* Side */}
       <div className="flex items-center justify-between gap-3">
         <span className={label}>Play as</span>
-        <div className="grid grid-cols-2 rounded-lg bg-zinc-100 p-0.5 text-sm dark:bg-zinc-800">
+        <div className="grid grid-cols-2 border border-rule text-sm">
           {(["w", "b"] as const).map((c) => (
             <button
               key={c}
               onClick={() => c !== settings.playerColor && onChange({ playerColor: c })}
-              className={`rounded-md px-3 py-1 font-medium transition ${
-                settings.playerColor === c
-                  ? "bg-white shadow-sm dark:bg-zinc-600"
-                  : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              className={`px-3 py-1 font-medium transition ${
+                settings.playerColor === c ? "bg-ink text-paper" : "text-muted hover:text-ink"
               }`}
             >
               {c === "w" ? "White" : "Black"}
@@ -74,7 +72,7 @@ export function GameSettings({ settings, onChange }: Props) {
 function Toggle({ checked, onChange, text }: { checked: boolean; onChange: (v: boolean) => void; text: string }) {
   return (
     <label className="flex cursor-pointer items-center gap-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-amber-500" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-ink" />
       {text}
     </label>
   );

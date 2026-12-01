@@ -2,8 +2,9 @@
  * GamePanel.tsx — the side panel: status, move list, and buttons.
  * Also "dumb": it only displays what it's given and reports button clicks.
  *
- * LAYOUT: three stacked sections — status (top), moves (middle, fills the
- * leftover space and scrolls), buttons (bottom).
+ * LAYOUT: stacked sections separated by hairlines (no card, no shadow: the
+ * "editorial" look) — status, review, settings, moves (fills the leftover
+ * space and scrolls), buttons.
  *
  * HOW IT MATCHES THE BOARD COLUMN'S HEIGHT (wide screens)
  * The panel's content sits in an `absolute inset-0` layer. Absolutely
@@ -35,7 +36,7 @@ type Props = {
 };
 
 const Dot = ({ color }: { color: "w" | "b" }) => (
-  <span className={`size-2.5 shrink-0 rounded-full ring-1 ring-zinc-400 ${color === "w" ? "bg-white" : "bg-zinc-900"}`} />
+  <span className={`size-2.5 shrink-0 rounded-full ring-1 ring-muted ${color === "w" ? "bg-white" : "bg-[#111]"}`} />
 );
 
 export function GamePanel({ statusText, turn, history, labels = [], onUndo, onReset, canUndo, children, className = "" }: Props) {
@@ -58,7 +59,7 @@ export function GamePanel({ statusText, turn, history, labels = [], onUndo, onRe
   const moveCell = (san: string | undefined, index: number) => {
     const label = labels[index];
     return (
-      <span className={`justify-self-start rounded px-2 py-0.5 ${index === latest ? "bg-amber-400/25 font-semibold" : ""}`}>
+      <span className={`justify-self-start px-2 py-0.5 ${index === latest ? "font-semibold text-accent" : ""}`}>
         {san ?? ""}
         {san && label && (
           <span className={`ml-1 text-xs font-bold ${MOVE_LABELS[label].text}`} title={MOVE_LABELS[label].name}>
@@ -71,12 +72,12 @@ export function GamePanel({ statusText, turn, history, labels = [], onUndo, onRe
 
   return (
     <aside
-      className={`relative overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900 ${className}`}
+      className={`relative border-t border-rule md:border-t-0 md:border-l ${className}`}
     >
       <div className="flex flex-col md:absolute md:inset-0">
         {/* Status */}
-        <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Status</p>
+        <div className="border-b border-rule px-6 py-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Status</p>
           <div className="mt-1 flex items-center gap-2.5">
             {turn && <Dot color={turn} />}
             <p className="text-lg font-semibold">{statusText}</p>
@@ -86,22 +87,22 @@ export function GamePanel({ statusText, turn, history, labels = [], onUndo, onRe
         {children}
 
         {/* Moves: header row + scrolling list */}
-        <div className="grid grid-cols-[3rem_1fr_1fr] border-b border-zinc-200 px-3 py-2 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:border-zinc-800">
+        <div className="grid grid-cols-[3rem_1fr_1fr] border-b border-rule px-4 py-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
           <span className="pl-2">#</span>
           <span className="flex items-center gap-1.5 pl-2"><Dot color="w" /> White</span>
           <span className="flex items-center gap-1.5 pl-2"><Dot color="b" /> Black</span>
         </div>
-        <div ref={listRef} className="max-h-64 min-h-24 flex-1 overflow-y-auto px-3 py-2 md:max-h-none">
+        <div ref={listRef} className="max-h-64 min-h-24 flex-1 overflow-y-auto px-4 py-2 md:max-h-none">
           {rows.length === 0 ? (
-            <p className="px-2 py-1 text-sm text-zinc-500">No moves yet. Click or drag a piece to start.</p>
+            <p className="px-2 py-1 text-sm text-muted">No moves yet. Click or drag a piece to start.</p>
           ) : (
             <ol className="text-[15px] tabular-nums">
               {rows.map((r, i) => (
                 <li
                   key={r.num}
-                  className="grid grid-cols-[3rem_1fr_1fr] items-center rounded-md py-1 odd:bg-zinc-100 dark:odd:bg-zinc-800/50"
+                  className="grid grid-cols-[3rem_1fr_1fr] items-center py-1 odd:bg-subtle"
                 >
-                  <span className="pl-2 text-zinc-500">{r.num}.</span>
+                  <span className="pl-2 text-muted">{r.num}.</span>
                   {moveCell(r.white, i * 2)}
                   {moveCell(r.black, i * 2 + 1)}
                 </li>
@@ -111,17 +112,17 @@ export function GamePanel({ statusText, turn, history, labels = [], onUndo, onRe
         </div>
 
         {/* Buttons */}
-        <div className="grid grid-cols-2 gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="grid grid-cols-2 gap-2 border-t border-rule px-6 py-4">
           <button
             onClick={onUndo}
             disabled={!canUndo}
-            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:border-zinc-700 dark:hover:bg-zinc-800"
+            className="rounded-sm border border-rule px-3 py-2 text-sm font-medium transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Undo
           </button>
           <button
             onClick={onReset}
-            className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            className="rounded-sm bg-ink px-3 py-2 text-sm font-medium text-paper transition hover:opacity-85"
           >
             New game
           </button>

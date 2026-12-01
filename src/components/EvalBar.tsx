@@ -28,7 +28,7 @@ export function EvalBar({ score, orientation, result }: Props) {
 
   return (
     <div
-      className="relative w-7 shrink-0 overflow-hidden rounded-md bg-zinc-700 ring-1 ring-black/20"
+      className="relative w-7 shrink-0 overflow-hidden rounded-sm bg-[#2a2a2a] ring-1 ring-rule"
       role="meter"
       aria-label="Engine evaluation"
       aria-valuenow={Math.round(whitePct)}
@@ -36,14 +36,14 @@ export function EvalBar({ score, orientation, result }: Props) {
       aria-valuemax={100}
     >
       <div
-        className={`absolute inset-x-0 bg-zinc-100 transition-[height] duration-500 ease-out ${whiteAtBottom ? "bottom-0" : "top-0"}`}
+        className={`absolute inset-x-0 bg-[#f2f2f2] transition-[height] duration-500 ease-out ${whiteAtBottom ? "bottom-0" : "top-0"}`}
         style={{ height: `${whitePct}%` }}
       />
       {labelText && (
         <span
-          className={`absolute inset-x-0 text-center text-[10px] font-bold leading-none ${
+          className={`absolute inset-x-0 text-center text-[9px] font-bold leading-none tracking-tighter ${
             labelAtBottom ? "bottom-1.5" : "top-1.5"
-          } ${whiteAhead ? "text-zinc-800" : "text-zinc-100"}`}
+          } ${whiteAhead ? "text-[#2a2a2a]" : "text-[#f2f2f2]"}`}
         >
           {labelText}
         </span>

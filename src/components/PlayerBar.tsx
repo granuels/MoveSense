@@ -41,13 +41,13 @@ export function PlayerBar({ name, color, captured, advantage, active, detail, th
     <div className="flex h-10 items-center gap-3">
       {/* Colour badge; the ring lights up when it's this player's turn. */}
       <span
-        className={`size-8 shrink-0 rounded-md transition ${color === "w" ? "bg-zinc-100" : "bg-zinc-800"} ${
-          active ? "ring-2 ring-amber-400" : "ring-1 ring-zinc-500/40"
+        className={`size-7 shrink-0 rounded-sm transition ${color === "w" ? "bg-white" : "bg-[#111]"} ${
+          active ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : "ring-1 ring-rule"
         }`}
       />
       <span className="font-semibold">
         {name}
-        {detail && <span className="ml-1.5 text-sm font-normal text-zinc-500">{detail}</span>}
+        {detail && <span className="ml-1.5 text-sm font-normal text-muted">{detail}</span>}
       </span>
 
       <div className="flex items-center gap-1.5">
@@ -65,10 +65,10 @@ export function PlayerBar({ name, color, captured, advantage, active, detail, th
             ))}
           </span>
         ))}
-        {lead > 0 && <span className="ml-1 text-sm font-medium text-zinc-500">+{lead}</span>}
+        {lead > 0 && <span className="ml-1 text-sm font-medium text-muted">+{lead}</span>}
       </div>
 
-      {thinking && <span className="ml-auto animate-pulse text-sm text-zinc-500">thinking…</span>}
+      {thinking && <span className="ml-auto animate-pulse text-sm text-muted">thinking…</span>}
     </div>
   );
 }

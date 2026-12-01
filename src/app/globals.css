@@ -1,27 +1,51 @@
 @import "tailwindcss";
 
+/*
+ * THE PALETTE ("editorial minimal")
+ * Every colour in the app comes from these few named tokens, so the whole
+ * look can be changed here without touching any component.
+ *   paper  – page background          ink    – main text, solid buttons
+ *   muted  – secondary text           rule   – hairline dividers
+ *   subtle – faint fills (stripes)    accent – the ONE highlight colour (blue)
+ *   signal – errors / blunders only (red)
+ * Tailwind turns each `--color-x` below into classes like `bg-paper`,
+ * `text-ink`, `border-rule`. Dark mode just swaps the values.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --paper: #ffffff;
+  --ink: #111111;
+  --muted: #6b6b6b;
+  --rule: #e4e4e4;
+  --subtle: #f5f5f4;
+  --accent: #2f5bea;
+  --signal: #d93025;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #0b0b0b;
+    --ink: #ededed;
+    --muted: #8f8f8f;
+    --rule: #262626;
+    --subtle: #151515;
+    --accent: #6f8ff5;
+    --signal: #f06b5f;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-signal: var(--signal);
+  --font-sans: var(--font-inter);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  /* Geist is loaded in layout.tsx; this used to say Arial, which hid it. */
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
